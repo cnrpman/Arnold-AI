@@ -5,6 +5,7 @@ import { FollowUpTab } from "@/components/follow-up-tab"
 import { MeetingScriptTab } from "@/components/meeting-script-tab"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { BOARD_SCOPE } from "@/config/board-scope"
+import { createIdleFollowUpRunStatus } from "@/features/follow-up/progress"
 import { runFollowUp } from "@/features/follow-up/run-follow-up"
 import { runMeetingScript } from "@/features/meeting-script/run-meeting-script"
 import { usePersistentConfig } from "@/hooks/use-persistent-config"
@@ -231,6 +232,7 @@ function App() {
             <FollowUpTab
               result={followUpResult}
               loading={followUpLoading}
+              runStatus={createIdleFollowUpRunStatus()}
               onRun={() => {
                 void handleRunFollowUp()
               }}
