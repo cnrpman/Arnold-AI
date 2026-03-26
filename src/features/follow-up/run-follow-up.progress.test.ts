@@ -190,4 +190,47 @@ describe("runFollowUp progress", () => {
       stageError: null,
     })
   })
+
+  it("preserves the last visible stage when epic search fails", async () => {
+    validateInitiativeKeyMock.mockResolvedValue({ key: "INIT-1", state: "valid", summary: "" })
+    fetchStatusCategoryByIdMock.mockResolvedValue({ "1": "done" })
+    searchIssuesMock.mockRejectedValueOnce(new Error("Jira request failed (500)"))
+
+    const progress: Array<{ state: string; stage: string | null; errorMessage: string | null }> =
+      []
+
+    const result = await runFollowUp({
+      siteUrl: "https://example.atlassian.net",
+      email: "jun@example.com",
+      apiToken: "jira-api-token",
+      initiativeKeys: ["INIT-1"],
+      start: "2026-01-01T00:00:00.000Z",
+      end: "2026-01-02T00:00:00.000Z",
+      baseJql: "project = DEMO",
+      llmBaseUrl: "",
+      llmApiKey: "",
+      llmModel: "",
+      onProgress: (status) => {
+        progress.push({
+          state: status.state,
+          stage: status.stage,
+          errorMessage: status.errorMessage,
+        })
+      },
+    })
+
+    expect(progress).toEqual([
+      { state: "running", stage: "validatingInitiatives", errorMessage: null },
+      { state: "running", stage: "loadingStatuses", errorMessage: null },
+      { state: "running", stage: "searchingEpics", errorMessage: null },
+      { state: "failed", stage: "searchingEpics", errorMessage: "Jira request failed (500)" },
+    ])
+    expect(result).toEqual({
+      assignees: [],
+      doneInWindow: [],
+      inProgressNow: [],
+      invalidKeys: [],
+      stageError: "Jira request failed (500)",
+    })
+  })
 })
