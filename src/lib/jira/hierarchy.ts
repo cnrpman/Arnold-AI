@@ -10,6 +10,11 @@ export function buildChildrenJql(baseJql: string, epicKeys: string[]) {
   return `${baseJql} AND parentEpic in (${quoted}) order by key`
 }
 
+export function buildSubtasksJql(baseJql: string, parentKeys: string[]) {
+  const quoted = parentKeys.map((key) => `"${key}"`).join(",")
+  return `${baseJql} AND parent in (${quoted}) order by key`
+}
+
 export function deriveReviewBuckets(
   issues: Array<{
     key: string

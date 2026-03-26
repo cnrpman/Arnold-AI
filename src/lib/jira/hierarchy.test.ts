@@ -1,4 +1,9 @@
-import { buildChildrenJql, buildEpicsJql, deriveReviewBuckets } from "./hierarchy"
+import {
+  buildChildrenJql,
+  buildEpicsJql,
+  buildSubtasksJql,
+  deriveReviewBuckets,
+} from "./hierarchy"
 
 describe("buildEpicsJql", () => {
   it("scopes epic lookup by base JQL and parent link", () => {
@@ -12,6 +17,14 @@ describe("buildChildrenJql", () => {
   it("scopes child lookup by base JQL and parentEpic", () => {
     expect(buildChildrenJql("project = SAHARA", ["EPIC-1"])).toBe(
       'project = SAHARA AND parentEpic in ("EPIC-1") order by key',
+    )
+  })
+})
+
+describe("buildSubtasksJql", () => {
+  it("scopes sub-task lookup by base JQL and parent issue", () => {
+    expect(buildSubtasksJql("project = SAHARA", ["ABC-1", "ABC-2"])).toBe(
+      'project = SAHARA AND parent in ("ABC-1","ABC-2") order by key',
     )
   })
 })

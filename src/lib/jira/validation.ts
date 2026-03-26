@@ -1,4 +1,4 @@
-import { jiraFetchJson } from "./client"
+import { JiraRequestError, jiraFetchJson } from "./client"
 import type { JiraIssue, JiraSelf } from "./types"
 
 export async function validateJiraConnection(siteUrl: string, email: string, token: string) {
@@ -25,7 +25,14 @@ export async function validateInitiativeKey(
     })
 
     return { key: issue.key, state: "valid" as const, summary: issue.fields.summary }
-  } catch {
-    return { key: issueKey, state: "invalid" as const, summary: "" }
+  } catch (error) {
+    if (
+      error instanceof JiraRequestError &&
+      (error.status === 400 || error.status === 404)
+    ) {
+      return { key: issueKey, state: "invalid" as const, summary: "" }
+    }
+
+    throw error
   }
 }
