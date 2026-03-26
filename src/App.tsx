@@ -3,12 +3,28 @@ import { useState } from "react"
 import { ConfigStrip } from "@/components/config-strip"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { usePersistentConfig } from "@/hooks/use-persistent-config"
+import { validateJiraConnection } from "@/lib/jira/validation"
 
 function App() {
   const { config, setConfig } = usePersistentConfig()
   const [validationState] = useState<Record<string, "valid" | "invalid" | "checking">>({})
+  const [jiraCheckLabel, setJiraCheckLabel] = useState("Not checked")
   const jiraReady = Boolean(config.jiraSiteUrl && config.jiraEmail && config.jiraApiToken)
   const llmReady = Boolean(config.llmBaseUrl && config.llmModel && config.llmApiKey)
+
+  async function handleValidateJira() {
+    try {
+      const me = await validateJiraConnection(
+        config.jiraSiteUrl,
+        config.jiraEmail,
+        config.jiraApiToken,
+      )
+
+      setJiraCheckLabel(`Connected as ${me.displayName}`)
+    } catch (error) {
+      setJiraCheckLabel(error instanceof Error ? error.message : "Jira validation failed")
+    }
+  }
 
   return (
     <main className="min-h-screen bg-[var(--app-canvas)] text-slate-900">
@@ -38,11 +54,13 @@ function App() {
           llmModel={config.llmModel}
           llmApiKey={config.llmApiKey}
           llmReady={llmReady}
+          jiraCheckLabel={jiraCheckLabel}
           onInitiativeChange={(initiativeKeys) =>
             setConfig((current) => ({ ...current, initiativeKeys }))
           }
           onStartChange={(start) => setConfig((current) => ({ ...current, start }))}
           onEndChange={(end) => setConfig((current) => ({ ...current, end }))}
+          onValidateJira={handleValidateJira}
           onJiraFieldChange={(field, value) =>
             setConfig((current) => ({ ...current, [field]: value }))
           }

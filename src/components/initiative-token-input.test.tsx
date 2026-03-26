@@ -55,9 +55,11 @@ describe("ConfigStrip", () => {
         llmModel=""
         llmApiKey=""
         llmReady={false}
+        jiraCheckLabel="Not checked"
         onInitiativeChange={() => undefined}
         onStartChange={onStartChange}
         onEndChange={onEndChange}
+        onValidateJira={() => undefined}
         onJiraFieldChange={() => undefined}
         onLlmFieldChange={() => undefined}
       />,

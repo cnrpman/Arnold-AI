@@ -3,6 +3,7 @@ import utc from "dayjs/plugin/utc"
 import timezone from "dayjs/plugin/timezone"
 
 import { Input } from "@/components/ui/input"
+import { Button } from "@/components/ui/button"
 
 import { BOARD_SCOPE } from "@/config/board-scope"
 import { formatWindowDuration } from "@/lib/time-window"
@@ -35,9 +36,11 @@ type Props = {
   llmModel: string
   llmApiKey: string
   llmReady: boolean
+  jiraCheckLabel: string
   onInitiativeChange: (tokens: string[]) => void
   onStartChange: (value: string) => void
   onEndChange: (value: string) => void
+  onValidateJira: () => Promise<void> | void
   onJiraFieldChange: (field: "jiraSiteUrl" | "jiraEmail" | "jiraApiToken", value: string) => void
   onLlmFieldChange: (field: "llmBaseUrl" | "llmModel" | "llmApiKey", value: string) => void
 }
@@ -55,9 +58,11 @@ export function ConfigStrip({
   llmModel,
   llmApiKey,
   llmReady,
+  jiraCheckLabel,
   onInitiativeChange,
   onStartChange,
   onEndChange,
+  onValidateJira,
   onJiraFieldChange,
   onLlmFieldChange,
 }: Props) {
@@ -98,6 +103,12 @@ export function ConfigStrip({
           Jira: {jiraReady ? "configured" : "missing credentials"} · LLM:{" "}
           {llmReady ? "configured" : "missing credentials"}
         </p>
+        <div className="mt-4 flex items-center gap-3">
+          <Button type="button" variant="outline" onClick={() => void onValidateJira()}>
+            Validate Jira
+          </Button>
+          <p className="text-xs text-slate-500">{jiraCheckLabel}</p>
+        </div>
       </div>
       <div>
         <p className="text-xs uppercase tracking-[0.24em] text-slate-500">Jira</p>
