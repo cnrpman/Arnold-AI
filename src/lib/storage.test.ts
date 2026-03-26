@@ -1,6 +1,10 @@
 import { loadStoredConfig, saveStoredConfig } from "./storage"
 
 describe("storage", () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
   it("round-trips config values", () => {
     saveStoredConfig({
       jiraSiteUrl: "https://example.atlassian.net",
@@ -17,5 +21,20 @@ describe("storage", () => {
     })
 
     expect(loadStoredConfig()?.initiativeKeys).toEqual(["ABC-1", "ABC-2"])
+  })
+
+  it("returns null when stored JSON is malformed", () => {
+    window.localStorage.setItem("sahara-weekly-review/config", "{")
+
+    expect(loadStoredConfig()).toBeNull()
+  })
+
+  it("returns null when stored JSON has the wrong shape", () => {
+    window.localStorage.setItem(
+      "sahara-weekly-review/config",
+      JSON.stringify([]),
+    )
+
+    expect(loadStoredConfig()).toBeNull()
   })
 })
