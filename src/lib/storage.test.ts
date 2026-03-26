@@ -16,8 +16,12 @@ describe("storage", () => {
   it("round-trips config values", () => {
     saveStoredConfig({
       jiraSiteUrl: "https://example.atlassian.net",
-      jiraEmail: "jun@example.com",
-      jiraApiToken: "jira-token",
+      jiraClientId: "jira-client-id",
+      jiraClientSecret: "jira-client-secret",
+      jiraCloudId: "jira-cloud-id",
+      jiraAccessToken: "jira-access-token",
+      jiraRefreshToken: "jira-refresh-token",
+      jiraAccessTokenExpiresAt: "2026-03-26T18:00:00+08:00",
       initiativeKeys: ["ABC-1", "ABC-2"],
       start: "2026-03-19T17:00:00+08:00",
       end: "2026-03-26T17:00:00+08:00",
@@ -28,7 +32,14 @@ describe("storage", () => {
       scriptTone: "plain",
     })
 
-    expect(loadStoredConfig()?.initiativeKeys).toEqual(["ABC-1", "ABC-2"])
+    expect(loadStoredConfig()).toMatchObject({
+      jiraClientId: "jira-client-id",
+      jiraClientSecret: "jira-client-secret",
+      jiraCloudId: "jira-cloud-id",
+      jiraAccessToken: "jira-access-token",
+      jiraRefreshToken: "jira-refresh-token",
+      initiativeKeys: ["ABC-1", "ABC-2"],
+    })
   })
 
   it("returns null when stored JSON is malformed", () => {

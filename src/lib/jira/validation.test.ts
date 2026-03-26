@@ -9,9 +9,10 @@ describe("validateInitiativeKey", () => {
 
     await expect(
       validateInitiativeKey(
-        "https://example.atlassian.net",
-        "jun@example.com",
-        "jira-token",
+        {
+          cloudId: "cloud-123",
+          accessToken: "jira-access-token",
+        },
         "BAD-1",
       ),
     ).resolves.toEqual({
@@ -29,9 +30,10 @@ describe("validateInitiativeKey", () => {
 
     await expect(
       validateInitiativeKey(
-        "https://example.atlassian.net",
-        "jun@example.com",
-        "jira-token",
+        {
+          cloudId: "cloud-123",
+          accessToken: "jira-access-token",
+        },
         "ABC-1",
       ),
     ).rejects.toThrow("Jira request failed (401)")

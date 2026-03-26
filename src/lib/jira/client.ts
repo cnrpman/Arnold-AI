@@ -1,9 +1,13 @@
 type JiraFetchArgs = {
-  siteUrl: string
-  email: string
-  token: string
+  cloudId: string
+  accessToken: string
   path: string
   init?: RequestInit
+}
+
+export type JiraApiAuth = {
+  cloudId: string
+  accessToken: string
 }
 
 export class JiraRequestError extends Error {
@@ -15,22 +19,25 @@ export class JiraRequestError extends Error {
   }
 }
 
-export function buildAuthHeader(email: string, token: string) {
-  return `Basic ${window.btoa(`${email}:${token}`)}`
+export function buildBearerAuthHeader(accessToken: string) {
+  return `Bearer ${accessToken}`
+}
+
+export function buildJiraApiUrl(cloudId: string, path: string) {
+  return `https://api.atlassian.com/ex/jira/${cloudId}${path}`
 }
 
 export async function jiraFetchJson<T>({
-  siteUrl,
-  email,
-  token,
+  cloudId,
+  accessToken,
   path,
   init,
 }: JiraFetchArgs): Promise<T> {
-  const response = await fetch(new URL(path, siteUrl), {
+  const response = await fetch(buildJiraApiUrl(cloudId, path), {
     ...init,
     headers: {
       Accept: "application/json",
-      Authorization: buildAuthHeader(email, token),
+      Authorization: buildBearerAuthHeader(accessToken),
       "Content-Type": "application/json",
       ...(init?.headers ?? {}),
     },

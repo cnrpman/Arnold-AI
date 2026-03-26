@@ -1,26 +1,19 @@
-import { JiraRequestError, jiraFetchJson } from "./client"
+import { JiraRequestError, jiraFetchJson, type JiraApiAuth } from "./client"
 import type { JiraIssue, JiraSelf } from "./types"
 
-export async function validateJiraConnection(siteUrl: string, email: string, token: string) {
+export async function validateJiraConnection(auth: JiraApiAuth) {
   return jiraFetchJson<JiraSelf>({
-    siteUrl,
-    email,
-    token,
+    cloudId: auth.cloudId,
+    accessToken: auth.accessToken,
     path: "/rest/api/3/myself",
   })
 }
 
-export async function validateInitiativeKey(
-  siteUrl: string,
-  email: string,
-  token: string,
-  issueKey: string,
-) {
+export async function validateInitiativeKey(auth: JiraApiAuth, issueKey: string) {
   try {
     const issue = await jiraFetchJson<JiraIssue>({
-      siteUrl,
-      email,
-      token,
+      cloudId: auth.cloudId,
+      accessToken: auth.accessToken,
       path: `/rest/api/3/issue/${issueKey}?fields=summary`,
     })
 

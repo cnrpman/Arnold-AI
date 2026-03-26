@@ -1,12 +1,11 @@
 import { jiraFetchJson } from "./client"
 
-export async function fetchStatusCategoryById(siteUrl: string, email: string, token: string) {
+export async function fetchStatusCategoryById(cloudId: string, accessToken: string) {
   const statuses = await jiraFetchJson<
     Array<{ id: string; statusCategory: { key: string } }>
   >({
-    siteUrl,
-    email,
-    token,
+    cloudId,
+    accessToken,
     path: "/rest/api/3/status",
   })
 

@@ -11,9 +11,8 @@ export function adfToPlainText(node: any): string {
 }
 
 export async function fetchCommentsForIssues(
-  siteUrl: string,
-  email: string,
-  token: string,
+  cloudId: string,
+  accessToken: string,
   issueKeys: string[],
 ) {
   const entries = await Promise.all(
@@ -29,9 +28,8 @@ export async function fetchCommentsForIssues(
           maxResults: number
           total: number
         }>({
-          siteUrl,
-          email,
-          token,
+          cloudId,
+          accessToken,
           path: `/rest/api/3/issue/${issueKey}/comment?startAt=${startAt}&maxResults=100`,
         })
 

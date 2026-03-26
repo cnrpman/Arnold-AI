@@ -81,8 +81,8 @@ async function rewriteAssigneePrompt(
 
 export async function runFollowUp(input: {
   siteUrl: string
-  email: string
-  token: string
+  cloudId: string
+  accessToken: string
   initiativeKeys: string[]
   start: string
   end: string
@@ -96,7 +96,13 @@ export async function runFollowUp(input: {
   try {
     const validated = await Promise.all(
       input.initiativeKeys.map((key) =>
-        validateInitiativeKey(input.siteUrl, input.email, input.token, key),
+        validateInitiativeKey(
+          {
+            cloudId: input.cloudId,
+            accessToken: input.accessToken,
+          },
+          key,
+        ),
       ),
     )
 
@@ -115,16 +121,11 @@ export async function runFollowUp(input: {
       }
     }
 
-    const statusCategoryById = await fetchStatusCategoryById(
-      input.siteUrl,
-      input.email,
-      input.token,
-    )
+    const statusCategoryById = await fetchStatusCategoryById(input.cloudId, input.accessToken)
 
     const epicSearch = await searchIssues<any>({
-      siteUrl: input.siteUrl,
-      email: input.email,
-      token: input.token,
+      cloudId: input.cloudId,
+      accessToken: input.accessToken,
       jql: buildEpicsJql(input.baseJql, validKeys),
       fields: ["summary", "assignee", "status", "updated"],
     })
@@ -132,9 +133,8 @@ export async function runFollowUp(input: {
     const epicKeys = epicSearch.issues.map((issue) => issue.key)
     const childSearch = epicKeys.length
       ? await searchIssues<any>({
-          siteUrl: input.siteUrl,
-          email: input.email,
-          token: input.token,
+          cloudId: input.cloudId,
+          accessToken: input.accessToken,
           jql: buildChildrenJql(input.baseJql, epicKeys),
           fields: ["summary", "assignee", "status", "updated"],
         })
@@ -143,9 +143,8 @@ export async function runFollowUp(input: {
     const childKeys = childSearch.issues.map((issue) => issue.key)
     const subtaskSearch = childKeys.length
       ? await searchIssues<any>({
-          siteUrl: input.siteUrl,
-          email: input.email,
-          token: input.token,
+          cloudId: input.cloudId,
+          accessToken: input.accessToken,
           jql: buildSubtasksJql(input.baseJql, childKeys),
           fields: ["summary", "assignee", "status", "updated"],
         })
@@ -161,9 +160,8 @@ export async function runFollowUp(input: {
 
     const issuesNeedingComments = [...buckets.doneInWindow, ...buckets.inProgressNow]
     const commentsByIssue = await fetchCommentsForIssues(
-      input.siteUrl,
-      input.email,
-      input.token,
+      input.cloudId,
+      input.accessToken,
       issuesNeedingComments.map((issue) => issue.key),
     )
 
