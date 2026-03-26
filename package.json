@@ -13,6 +13,9 @@
   "license": "MIT",
   "dependencies": {
     "dayjs": "^1.11.20",
+    "shadcn": "file:vendor/shadcn",
+    "tailwindcss": "file:vendor/tailwindcss",
+    "tw-animate-css": "file:vendor/tw-animate-css",
     "react": "^19.2.4",
     "react-dom": "^19.2.4"
   },

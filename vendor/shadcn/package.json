@@ -1,0 +1,7 @@
+{
+  "name": "shadcn",
+  "version": "0.0.0-local",
+  "exports": {
+    "./tailwind.css": "./tailwind.css"
+  }
+}
