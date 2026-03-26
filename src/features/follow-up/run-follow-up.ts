@@ -10,6 +10,7 @@ import { fetchStatusCategoryById } from "@/lib/jira/statuses"
 import { validateInitiativeKey } from "@/lib/jira/validation"
 import { buildChatCompletionBody, requestChatCompletion } from "@/lib/llm/client"
 import { buildAssigneePromptRequest } from "@/lib/llm/prompts"
+import type { FollowUpRunStatus, FollowUpStage } from "./progress"
 
 type DecoratedIssue = {
   key: string
@@ -90,6 +91,7 @@ export async function runFollowUp(input: {
   llmBaseUrl: string
   llmApiKey: string
   llmModel: string
+  onProgress?: (status: FollowUpRunStatus) => void
 }) {
   let invalidKeys: string[] = []
   const jiraAuth = {
@@ -97,8 +99,43 @@ export async function runFollowUp(input: {
     email: input.email,
     apiToken: input.apiToken,
   }
+  const startedAt = Date.now()
+  let currentStage: FollowUpStage | null = null
+
+  function emitRunning(stage: FollowUpStage) {
+    currentStage = stage
+    input.onProgress?.({
+      state: "running",
+      stage,
+      startedAt,
+      finishedAt: null,
+      errorMessage: null,
+    })
+  }
+
+  function emitDone() {
+    currentStage = "done"
+    input.onProgress?.({
+      state: "success",
+      stage: "done",
+      startedAt,
+      finishedAt: Date.now(),
+      errorMessage: null,
+    })
+  }
+
+  function emitFailed(errorMessage: string) {
+    input.onProgress?.({
+      state: "failed",
+      stage: currentStage,
+      startedAt,
+      finishedAt: Date.now(),
+      errorMessage,
+    })
+  }
 
   try {
+    emitRunning("validatingInitiatives")
     const validated = await Promise.all(
       input.initiativeKeys.map((key) =>
         validateInitiativeKey(jiraAuth, key),
@@ -111,6 +148,7 @@ export async function runFollowUp(input: {
       .map((item) => item.key)
 
     if (!validKeys.length) {
+      emitDone()
       return {
         assignees: [],
         doneInWindow: [],
@@ -120,8 +158,10 @@ export async function runFollowUp(input: {
       }
     }
 
+    emitRunning("loadingStatuses")
     const statusCategoryById = await fetchStatusCategoryById(jiraAuth)
 
+    emitRunning("searchingEpics")
     const epicSearch = await searchIssues<any>({
       siteUrl: input.siteUrl,
       email: input.email,
@@ -131,28 +171,36 @@ export async function runFollowUp(input: {
     })
 
     const epicKeys = epicSearch.issues.map((issue) => issue.key)
-    const childSearch = epicKeys.length
-      ? await searchIssues<any>({
-          siteUrl: input.siteUrl,
-          email: input.email,
-          apiToken: input.apiToken,
-          jql: buildChildrenJql(input.baseJql, epicKeys),
-          fields: ["summary", "assignee", "status", "updated"],
-        })
-      : { issues: [] }
+    let resolvedChildSearch = { issues: [] as any[] }
+    if (epicKeys.length) {
+      emitRunning("searchingChildIssues")
+      resolvedChildSearch = await searchIssues<any>({
+        siteUrl: input.siteUrl,
+        email: input.email,
+        apiToken: input.apiToken,
+        jql: buildChildrenJql(input.baseJql, epicKeys),
+        fields: ["summary", "assignee", "status", "updated"],
+      })
+    }
 
-    const childKeys = childSearch.issues.map((issue) => issue.key)
-    const subtaskSearch = childKeys.length
-      ? await searchIssues<any>({
-          siteUrl: input.siteUrl,
-          email: input.email,
-          apiToken: input.apiToken,
-          jql: buildSubtasksJql(input.baseJql, childKeys),
-          fields: ["summary", "assignee", "status", "updated"],
-        })
-      : { issues: [] }
+    const childKeys = resolvedChildSearch.issues.map((issue) => issue.key)
+    let resolvedSubtaskSearch = { issues: [] as any[] }
+    if (childKeys.length) {
+      emitRunning("searchingSubtasks")
+      resolvedSubtaskSearch = await searchIssues<any>({
+        siteUrl: input.siteUrl,
+        email: input.email,
+        apiToken: input.apiToken,
+        jql: buildSubtasksJql(input.baseJql, childKeys),
+        fields: ["summary", "assignee", "status", "updated"],
+      })
+    }
 
-    const descendants = [...epicSearch.issues, ...childSearch.issues, ...subtaskSearch.issues]
+    const descendants = [
+      ...epicSearch.issues,
+      ...resolvedChildSearch.issues,
+      ...resolvedSubtaskSearch.issues,
+    ]
     const buckets = deriveReviewBuckets(
       descendants,
       input.start,
@@ -161,10 +209,14 @@ export async function runFollowUp(input: {
     )
 
     const issuesNeedingComments = [...buckets.doneInWindow, ...buckets.inProgressNow]
-    const commentsByIssue = await fetchCommentsForIssues(
-      jiraAuth,
-      issuesNeedingComments.map((issue) => issue.key),
-    )
+    let resolvedCommentsByIssue: Record<string, Array<{ id: string; bodyText: string }>> = {}
+    if (issuesNeedingComments.length) {
+      emitRunning("fetchingComments")
+      resolvedCommentsByIssue = await fetchCommentsForIssues(
+        jiraAuth,
+        issuesNeedingComments.map((issue) => issue.key),
+      )
+    }
 
     const decorate = (issue: any) => ({
       key: issue.key,
@@ -172,22 +224,28 @@ export async function runFollowUp(input: {
       assignee: issue.fields.assignee?.displayName ?? "Unassigned",
       status: issue.fields.status?.name ?? "Unknown",
       jiraUrl: `${input.siteUrl}/browse/${issue.key}`,
-      comments: commentsByIssue[issue.key] ?? [],
+      comments: resolvedCommentsByIssue[issue.key] ?? [],
     })
 
     const doneInWindow = buckets.doneInWindow.map(decorate)
     const inProgressNow = buckets.inProgressNow.map(decorate)
-    const assignees = await Promise.all(
-      groupByAssignee([...doneInWindow, ...inProgressNow]).map(async (assignee) => ({
-        ...assignee,
-        prompt: await rewriteAssigneePrompt(assignee, {
-          baseUrl: input.llmBaseUrl,
-          apiKey: input.llmApiKey,
-          model: input.llmModel,
-        }),
-      })),
-    )
+    const assigneeGroups = groupByAssignee([...doneInWindow, ...inProgressNow])
+    let assignees: AssigneeGroup[] = []
+    if (assigneeGroups.length) {
+      emitRunning("draftingAssigneePrompts")
+      assignees = await Promise.all(
+        assigneeGroups.map(async (assignee) => ({
+          ...assignee,
+          prompt: await rewriteAssigneePrompt(assignee, {
+            baseUrl: input.llmBaseUrl,
+            apiKey: input.llmApiKey,
+            model: input.llmModel,
+          }),
+        })),
+      )
+    }
 
+    emitDone()
     return {
       assignees,
       doneInWindow,
@@ -196,6 +254,7 @@ export async function runFollowUp(input: {
       stageError: null,
     }
   } catch (error) {
+    emitFailed(error instanceof Error ? error.message : "Failed to run follow-up")
     return {
       assignees: [],
       doneInWindow: [],
