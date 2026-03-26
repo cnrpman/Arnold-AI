@@ -44,6 +44,10 @@ describe("App", () => {
     runFollowUpMock.mockReset()
   })
 
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it("renders the weekly review shell", () => {
     runFollowUpMock.mockResolvedValue({
       assignees: [],
@@ -120,5 +124,87 @@ describe("App", () => {
       expect(screen.getByText("Success")).toBeInTheDocument()
     })
     expect(screen.getByText("Done")).toBeInTheDocument()
+  })
+
+  it("shows the elapsed label while a run is in flight", async () => {
+    const user = userEvent.setup()
+    const deferred = createDeferred<{
+      assignees: []
+      doneInWindow: []
+      inProgressNow: []
+      invalidKeys: []
+      stageError: null
+    }>()
+
+    runFollowUpMock.mockImplementation(async (input: {
+      onProgress?: (status: unknown) => void
+    }) => {
+      input.onProgress?.({
+        state: "running",
+        stage: "searchingEpics",
+        startedAt: Date.now() - 1000,
+        finishedAt: null,
+        errorMessage: null,
+      })
+
+      return deferred.promise
+    })
+
+    render(<App />)
+
+    await act(async () => {
+      await user.click(screen.getByRole("button", { name: "Run Follow-up" }))
+    })
+
+    expect(screen.getByText("Running")).toBeInTheDocument()
+    expect(screen.getByText("Searching epics")).toBeInTheDocument()
+    expect(screen.getByText(/elapsed$/)).toBeInTheDocument()
+
+    await act(async () => {
+      deferred.resolve({
+        assignees: [],
+        doneInWindow: [],
+        inProgressNow: [],
+        invalidKeys: [],
+        stageError: null,
+      })
+      await deferred.promise
+    })
+  })
+
+  it("preserves the last visible stage and error text when a run fails", async () => {
+    const user = userEvent.setup()
+
+    runFollowUpMock.mockImplementation(async (input: {
+      onProgress?: (status: unknown) => void
+    }) => {
+      input.onProgress?.({
+        state: "running",
+        stage: "searchingEpics",
+        startedAt: Date.now(),
+        finishedAt: null,
+        errorMessage: null,
+      })
+
+      return {
+        assignees: [],
+        doneInWindow: [],
+        inProgressNow: [],
+        invalidKeys: [],
+        stageError: "Jira request failed (500)",
+      }
+    })
+
+    render(<App />)
+
+    await act(async () => {
+      await user.click(screen.getByRole("button", { name: "Run Follow-up" }))
+    })
+
+    await waitFor(() => {
+      expect(screen.getByText("Failed")).toBeInTheDocument()
+    })
+    expect(screen.getByText("Searching epics")).toBeInTheDocument()
+    expect(screen.getByText("Jira request failed (500)", { selector: "p" })).toBeInTheDocument()
   })
 })
