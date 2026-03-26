@@ -71,6 +71,24 @@ describe("App", () => {
     expect(screen.getByRole("button", { name: "Validate Jira" })).toBeInTheDocument()
   })
 
+  it("uses a fresh 14-day default window on load instead of persisted start and end", () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date("2026-04-02T10:00:00+08:00"))
+
+    runFollowUpMock.mockResolvedValue({
+      assignees: [],
+      changedInWindow: [],
+      inProgressNow: [],
+      invalidKeys: [],
+      stageError: null,
+    })
+
+    render(<App />)
+
+    expect(screen.getByDisplayValue("2026-03-19T17:00")).toBeInTheDocument()
+    expect(screen.getByDisplayValue("2026-04-02T17:00")).toBeInTheDocument()
+  })
+
   it("updates the follow-up status strip while a run is in flight and after success", async () => {
     const user = userEvent.setup()
     const deferred = createDeferred<{

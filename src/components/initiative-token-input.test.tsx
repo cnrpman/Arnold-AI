@@ -134,4 +134,37 @@ describe("ConfigStrip", () => {
     expect(screen.getByDisplayValue("jira-api-token")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Validate Jira" })).toBeInTheDocument()
   })
+
+  it("shows a top summary row and keeps jira validation inside the jira panel", () => {
+    render(
+      <ConfigStrip
+        initiativeKeys={["DEFI-1073"]}
+        validationState={{ "DEFI-1073": "valid" }}
+        start="2026-03-19T17:00:00+08:00"
+        end="2026-03-26T17:00:00+08:00"
+        jiraSiteUrl="https://example.atlassian.net"
+        jiraEmail="jun@example.com"
+        jiraApiToken="jira-api-token"
+        jiraConfigured
+        jiraConnected
+        llmBaseUrl=""
+        llmModel=""
+        llmApiKey=""
+        llmReady={false}
+        jiraCheckLabel="Connected as Junyi Du"
+        onInitiativeChange={() => undefined}
+        onStartChange={() => undefined}
+        onEndChange={() => undefined}
+        onValidateJira={() => undefined}
+        onJiraFieldChange={() => undefined}
+        onLlmFieldChange={() => undefined}
+      />,
+    )
+
+    expect(screen.getByText("Window summary")).toBeInTheDocument()
+    expect(screen.getByText("Jira validated")).toBeInTheDocument()
+    expect(screen.getByText("LLM missing credentials")).toBeInTheDocument()
+    expect(screen.getByText("Connected as Junyi Du")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Validate Jira" })).toBeInTheDocument()
+  })
 })

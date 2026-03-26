@@ -10,7 +10,7 @@ const ZONE = "Asia/Shanghai"
 export function getDefaultWindow(now: Dayjs = dayjs().tz(ZONE)) {
   const normalizedNow = now.tz(ZONE)
   const end = normalizedNow.day(4).hour(17).minute(0).second(0).millisecond(0)
-  const start = end.subtract(7, "day")
+  const start = end.subtract(14, "day")
 
   return {
     start: start.format(),

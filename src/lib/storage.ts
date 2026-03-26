@@ -19,27 +19,9 @@ export type StoredConfig = {
 }
 
 const STORAGE_KEY = "sahara-weekly-review/config"
-const ZONE = "Asia/Shanghai"
-const OFFSET_PATTERN = /(?:Z|[+-]\d{2}:\d{2})$/i
-const LOCAL_DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/
 
 dayjs.extend(utc)
 dayjs.extend(timezone)
-
-function normalizeWindowValue(value: unknown, fallback: string) {
-  if (typeof value !== "string" || !value.trim()) {
-    return fallback
-  }
-
-  const trimmed = value.trim()
-  const parsed = OFFSET_PATTERN.test(trimmed)
-    ? dayjs(trimmed)
-    : LOCAL_DATE_TIME_PATTERN.test(trimmed)
-      ? dayjs.tz(trimmed, ZONE)
-      : null
-
-  return parsed?.isValid() ? parsed.format() : fallback
-}
 
 function sanitizeStoredConfig(value: unknown): StoredConfig | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -58,8 +40,8 @@ function sanitizeStoredConfig(value: unknown): StoredConfig | null {
       config.initiativeKeys.every((token) => typeof token === "string")
         ? config.initiativeKeys
         : [],
-    start: normalizeWindowValue(config.start, fallbackWindow.start),
-    end: normalizeWindowValue(config.end, fallbackWindow.end),
+    start: fallbackWindow.start,
+    end: fallbackWindow.end,
     llmBaseUrl: typeof config.llmBaseUrl === "string" ? config.llmBaseUrl : "",
     llmModel: typeof config.llmModel === "string" ? config.llmModel : "",
     llmApiKey: typeof config.llmApiKey === "string" ? config.llmApiKey : "",
@@ -93,5 +75,6 @@ export function loadStoredConfig(): StoredConfig | null {
 }
 
 export function saveStoredConfig(config: StoredConfig) {
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(config))
+  const { start: _start, end: _end, ...persisted } = config
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted))
 }

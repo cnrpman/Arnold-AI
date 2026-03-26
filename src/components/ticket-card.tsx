@@ -3,7 +3,12 @@ import { ExternalLink } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { type FollowUpIssue, type IssueTreeNode, formatFollowUpIssueStatus } from "@/features/follow-up/issue-tree"
+import {
+  type FollowUpIssue,
+  type IssueTreeNode,
+  formatFollowUpIssueSource,
+  formatFollowUpIssueStatus,
+} from "@/features/follow-up/issue-tree"
 
 const GUIDE_STEP = 28
 const GUIDE_X = 13
@@ -110,6 +115,19 @@ function statusTone(issue?: FollowUpIssue) {
   return "border-slate-200 bg-slate-50 text-slate-600"
 }
 
+function sourceTone(source: FollowUpIssue["displaySource"] | undefined) {
+  switch (source) {
+    case "changed":
+      return "border-amber-200 bg-amber-50 text-amber-700"
+    case "inProgress":
+      return "border-blue-200 bg-blue-50 text-blue-700"
+    case "both":
+      return "border-cyan-200 bg-cyan-50 text-cyan-700"
+    default:
+      return "border-slate-200 bg-slate-50 text-slate-600"
+  }
+}
+
 function IssueTitleLink({
   issueKey,
   title,
@@ -141,10 +159,18 @@ function IssueMeta({ issue }: { issue: FollowUpIssue }) {
   const [commentsOpen, setCommentsOpen] = useState(false)
   const commentCount = issue.comments.length
   const statusLabel = formatFollowUpIssueStatus(issue)
+  const sourceLabel = formatFollowUpIssueSource(issue.displaySource)
 
   return (
     <div className="mt-3 space-y-3">
       <div className="flex flex-wrap items-center gap-2 text-xs">
+        {sourceLabel ? (
+          <span
+            className={`inline-flex items-center rounded-md border px-2 py-1 font-medium ${sourceTone(issue.displaySource)}`}
+          >
+            {sourceLabel}
+          </span>
+        ) : null}
         <span className="text-slate-500">Owner: {issue.assignee}</span>
         <span
           className={`inline-flex items-center rounded-md border px-2 py-1 font-medium ${statusTone(issue)}`}

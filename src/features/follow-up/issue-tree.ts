@@ -19,11 +19,61 @@ export type FollowUpIssue = {
   jiraUrl: string
   comments: Array<{ id: string; bodyText: string }>
   hierarchyPath: FollowUpHierarchyNode[]
+  displaySource?: "changed" | "inProgress" | "both"
 }
 
 export type IssueTreeNode = FollowUpHierarchyNode & {
   issue?: FollowUpIssue
   children: IssueTreeNode[]
+}
+
+function issuePreferenceScore(issue: FollowUpIssue) {
+  return (
+    (issue.statusChange ? 8 : 0) +
+    Math.min(issue.comments.length, 4) +
+    issue.hierarchyPath.length
+  )
+}
+
+function compareHierarchyPaths(a: FollowUpIssue, b: FollowUpIssue) {
+  const maxDepth = Math.max(a.hierarchyPath.length, b.hierarchyPath.length)
+
+  for (let index = 0; index < maxDepth; index += 1) {
+    const left = a.hierarchyPath[index]
+    const right = b.hierarchyPath[index]
+
+    if (!left) {
+      return -1
+    }
+    if (!right) {
+      return 1
+    }
+
+    const keyOrder = left.key.localeCompare(right.key)
+    if (keyOrder !== 0) {
+      return keyOrder
+    }
+  }
+
+  return a.key.localeCompare(b.key)
+}
+
+function mergeIssueRecord(existing: FollowUpIssue, incoming: FollowUpIssue) {
+  const preferred =
+    issuePreferenceScore(incoming) > issuePreferenceScore(existing) ? incoming : existing
+  const fallback = preferred === incoming ? existing : incoming
+
+  return {
+    ...fallback,
+    ...preferred,
+    comments:
+      preferred.comments.length >= fallback.comments.length ? preferred.comments : fallback.comments,
+    hierarchyPath:
+      preferred.hierarchyPath.length >= fallback.hierarchyPath.length
+        ? preferred.hierarchyPath
+        : fallback.hierarchyPath,
+    statusChange: preferred.statusChange ?? fallback.statusChange,
+  }
 }
 
 export function formatFollowUpIssueStatus(issue: Pick<FollowUpIssue, "status" | "statusChange">) {
@@ -32,6 +82,64 @@ export function formatFollowUpIssueStatus(issue: Pick<FollowUpIssue, "status" | 
   }
 
   return issue.status
+}
+
+export function formatFollowUpIssueSource(
+  source: FollowUpIssue["displaySource"] | undefined,
+) {
+  switch (source) {
+    case "changed":
+      return "Changed"
+    case "inProgress":
+      return "In Progress"
+    case "both":
+      return "Changed + In Progress"
+    default:
+      return null
+  }
+}
+
+export function mergeIssuesForDisplay(
+  changedInWindow: FollowUpIssue[],
+  inProgressNow: FollowUpIssue[],
+) {
+  const merged = new Map<string, FollowUpIssue>()
+  const sourceFlags = new Map<string, { changed: boolean; inProgress: boolean }>()
+
+  for (const issue of changedInWindow) {
+    merged.set(issue.key, mergeIssueRecord(merged.get(issue.key) ?? issue, issue))
+    sourceFlags.set(issue.key, {
+      changed: true,
+      inProgress: sourceFlags.get(issue.key)?.inProgress ?? false,
+    })
+  }
+
+  for (const issue of inProgressNow) {
+    merged.set(issue.key, mergeIssueRecord(merged.get(issue.key) ?? issue, issue))
+    sourceFlags.set(issue.key, {
+      changed: sourceFlags.get(issue.key)?.changed ?? false,
+      inProgress: true,
+    })
+  }
+
+  return [...merged.values()]
+    .map((issue) => {
+      const flags = sourceFlags.get(issue.key)
+      const displaySource: FollowUpIssue["displaySource"] =
+        flags?.changed && flags?.inProgress
+          ? "both"
+          : flags?.changed
+            ? "changed"
+            : flags?.inProgress
+              ? "inProgress"
+              : undefined
+
+      return {
+        ...issue,
+        displaySource,
+      }
+    })
+    .sort(compareHierarchyPaths)
 }
 
 export function buildIssueForest(issues: FollowUpIssue[]) {

@@ -28,10 +28,19 @@ describe("storage", () => {
       scriptTone: "plain",
     })
 
+    expect(
+      JSON.parse(window.localStorage.getItem("sahara-weekly-review/config") ?? "{}"),
+    ).not.toHaveProperty("start")
+    expect(
+      JSON.parse(window.localStorage.getItem("sahara-weekly-review/config") ?? "{}"),
+    ).not.toHaveProperty("end")
+
     expect(loadStoredConfig()).toMatchObject({
       jiraEmail: "jun@example.com",
       jiraApiToken: "jira-api-token",
       initiativeKeys: ["ABC-1", "ABC-2"],
+      start: "2026-03-12T17:00:00+08:00",
+      end: "2026-03-26T17:00:00+08:00",
     })
   })
 
@@ -50,7 +59,7 @@ describe("storage", () => {
     expect(loadStoredConfig()).toBeNull()
   })
 
-  it("normalizes legacy offset-less window values as Asia/Shanghai times", () => {
+  it("ignores legacy stored window values and uses the fresh default window", () => {
     window.localStorage.setItem(
       "sahara-weekly-review/config",
       JSON.stringify({
@@ -62,8 +71,8 @@ describe("storage", () => {
 
     expect(loadStoredConfig()).toMatchObject({
       initiativeKeys: ["ABC-1"],
-      start: "2026-03-20T09:30:00+08:00",
-      end: "2026-03-27T18:45:00+08:00",
+      start: "2026-03-12T17:00:00+08:00",
+      end: "2026-03-26T17:00:00+08:00",
     })
   })
 
@@ -77,7 +86,7 @@ describe("storage", () => {
     )
 
     expect(loadStoredConfig()).toMatchObject({
-      start: "2026-03-19T17:00:00+08:00",
+      start: "2026-03-12T17:00:00+08:00",
       end: "2026-03-26T17:00:00+08:00",
     })
   })

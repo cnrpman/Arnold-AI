@@ -1,5 +1,9 @@
 import { Button } from "@/components/ui/button"
-import { buildIssueForest, type FollowUpIssue } from "@/features/follow-up/issue-tree"
+import {
+  buildIssueForest,
+  mergeIssuesForDisplay,
+  type FollowUpIssue,
+} from "@/features/follow-up/issue-tree"
 import { type FollowUpRunStatus } from "@/features/follow-up/progress"
 
 import { AssigneePromptCard } from "./assignee-prompt-card"
@@ -26,13 +30,12 @@ export function FollowUpTab({
   elapsedLabel?: string
   onRun?: () => Promise<void> | void
 }) {
+  const workItems = mergeIssuesForDisplay(result.changedInWindow, result.inProgressNow)
   const isEmpty =
     !result.stageError &&
     result.assignees.length === 0 &&
-    result.changedInWindow.length === 0 &&
-    result.inProgressNow.length === 0
-  const changedRoots = buildIssueForest(result.changedInWindow)
-  const inProgressRoots = buildIssueForest(result.inProgressNow)
+    workItems.length === 0
+  const workItemRoots = buildIssueForest(workItems)
 
   return (
     <div className="space-y-6">
@@ -73,23 +76,11 @@ export function FollowUpTab({
 
       <section className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
         <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-          Timeline lane
+          Unified lane
         </p>
-        <h2 className="mt-2 text-xl font-semibold">Status changed in window</h2>
+        <h2 className="mt-2 text-xl font-semibold">Work items</h2>
         <div className="mt-3 space-y-4">
-          {changedRoots.map((root) => (
-            <TicketCard key={root.key} node={root} />
-          ))}
-        </div>
-      </section>
-
-      <section className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-          Active lane
-        </p>
-        <h2 className="mt-2 text-xl font-semibold">In Progress now</h2>
-        <div className="mt-3 space-y-4">
-          {inProgressRoots.map((root) => (
+          {workItemRoots.map((root) => (
             <TicketCard key={root.key} node={root} />
           ))}
         </div>
