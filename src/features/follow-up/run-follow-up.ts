@@ -1,0 +1,109 @@
+import { buildChildrenJql, buildEpicsJql, deriveReviewBuckets } from "@/lib/jira/hierarchy"
+import { searchIssues } from "@/lib/jira/search"
+import { fetchStatusCategoryById } from "@/lib/jira/statuses"
+import { validateInitiativeKey } from "@/lib/jira/validation"
+
+function groupByAssignee(
+  issues: Array<{
+    key: string
+    summary: string
+    assignee: string
+    status: string
+    comments: Array<{ id: string; bodyText: string }>
+  }>,
+) {
+  return Object.entries(
+    issues.reduce<Record<string, typeof issues>>((acc, issue) => {
+      const key = issue.assignee || "Unassigned"
+      acc[key] ??= []
+      acc[key].push(issue)
+      return acc
+    }, {}),
+  ).map(([name, tickets]) => ({
+    name,
+    tickets,
+    prompt: `${name}, can you check these tickets before the meeting?\n${tickets
+      .map((ticket) => `- ${ticket.key}: ${ticket.summary} [${ticket.status}]`)
+      .join("\n")}`,
+  }))
+}
+
+export async function runFollowUp(input: {
+  siteUrl: string
+  email: string
+  token: string
+  initiativeKeys: string[]
+  start: string
+  end: string
+  baseJql: string
+  llmBaseUrl: string
+  llmApiKey: string
+  llmModel: string
+}) {
+  const validated = await Promise.all(
+    input.initiativeKeys.map((key) =>
+      validateInitiativeKey(input.siteUrl, input.email, input.token, key),
+    ),
+  )
+
+  const validKeys = validated.filter((item) => item.state === "valid").map((item) => item.key)
+  const invalidKeys = validated.filter((item) => item.state === "invalid").map((item) => item.key)
+
+  if (!validKeys.length) {
+    return {
+      assignees: [],
+      doneInWindow: [],
+      inProgressNow: [],
+      invalidKeys,
+      stageError: null,
+    }
+  }
+
+  const statusCategoryById = await fetchStatusCategoryById(
+    input.siteUrl,
+    input.email,
+    input.token,
+  )
+
+  const epicSearch = await searchIssues<any>({
+    siteUrl: input.siteUrl,
+    email: input.email,
+    token: input.token,
+    jql: buildEpicsJql(input.baseJql, validKeys),
+    fields: ["summary", "assignee", "status", "updated"],
+  })
+
+  const epicKeys = epicSearch.issues.map((issue) => issue.key)
+  const childSearch = epicKeys.length
+    ? await searchIssues<any>({
+        siteUrl: input.siteUrl,
+        email: input.email,
+        token: input.token,
+        jql: buildChildrenJql(input.baseJql, epicKeys),
+        fields: ["summary", "assignee", "status", "updated"],
+      })
+    : { issues: [] }
+
+  const descendants = [...epicSearch.issues, ...childSearch.issues]
+  const buckets = deriveReviewBuckets(descendants, input.start, input.end, statusCategoryById)
+
+  const decorate = (issue: any) => ({
+    key: issue.key,
+    summary: issue.fields.summary,
+    assignee: issue.fields.assignee?.displayName ?? "Unassigned",
+    status: issue.fields.status?.name ?? "Unknown",
+    jiraUrl: `${input.siteUrl}/browse/${issue.key}`,
+    comments: [],
+  })
+
+  const doneInWindow = buckets.doneInWindow.map(decorate)
+  const inProgressNow = buckets.inProgressNow.map(decorate)
+
+  return {
+    assignees: groupByAssignee([...doneInWindow, ...inProgressNow]),
+    doneInWindow,
+    inProgressNow,
+    invalidKeys,
+    stageError: null,
+  }
+}
