@@ -1,14 +1,35 @@
 import { useState } from "react"
 
 import { ConfigStrip } from "@/components/config-strip"
+import { FollowUpTab } from "@/components/follow-up-tab"
+import { MeetingScriptTab } from "@/components/meeting-script-tab"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { BOARD_SCOPE } from "@/config/board-scope"
 import { usePersistentConfig } from "@/hooks/use-persistent-config"
+import { runMeetingScript } from "@/features/meeting-script/run-meeting-script"
+import { runFollowUp } from "@/features/follow-up/run-follow-up"
 import { validateJiraConnection } from "@/lib/jira/validation"
+
+type FollowUpResult = Awaited<ReturnType<typeof runFollowUp>>
+
+const EMPTY_FOLLOW_UP_RESULT: FollowUpResult = {
+  assignees: [],
+  doneInWindow: [],
+  inProgressNow: [],
+  invalidKeys: [],
+  stageError: null,
+}
 
 function App() {
   const { config, setConfig } = usePersistentConfig()
   const [validationState] = useState<Record<string, "valid" | "invalid" | "checking">>({})
   const [jiraCheckLabel, setJiraCheckLabel] = useState("Not checked")
+  const [followUpResult, setFollowUpResult] = useState<FollowUpResult>(EMPTY_FOLLOW_UP_RESULT)
+  const [lastSuccessfulFollowUpResult, setLastSuccessfulFollowUpResult] =
+    useState<FollowUpResult | null>(null)
+  const [meetingScript, setMeetingScript] = useState("")
+  const [followUpLoading, setFollowUpLoading] = useState(false)
+  const [meetingScriptLoading, setMeetingScriptLoading] = useState(false)
   const jiraReady = Boolean(config.jiraSiteUrl && config.jiraEmail && config.jiraApiToken)
   const llmReady = Boolean(config.llmBaseUrl && config.llmModel && config.llmApiKey)
 
@@ -26,12 +47,81 @@ function App() {
     }
   }
 
+  async function handleRunFollowUp() {
+    setFollowUpLoading(true)
+
+    try {
+      const result = await runFollowUp({
+        siteUrl: config.jiraSiteUrl,
+        email: config.jiraEmail,
+        token: config.jiraApiToken,
+        initiativeKeys: config.initiativeKeys,
+        start: config.start,
+        end: config.end,
+        baseJql: BOARD_SCOPE.baseJql,
+        llmBaseUrl: config.llmBaseUrl,
+        llmApiKey: config.llmApiKey,
+        llmModel: config.llmModel,
+      })
+
+      setFollowUpResult(result)
+
+      if (!result.stageError) {
+        setLastSuccessfulFollowUpResult(result)
+      }
+
+      return result
+    } finally {
+      setFollowUpLoading(false)
+    }
+  }
+
+  async function handleGenerateScript() {
+    setMeetingScriptLoading(true)
+
+    try {
+      const fresh = await handleRunFollowUp()
+
+      if (fresh.stageError) {
+        setMeetingScript(`无法生成会议稿：${fresh.stageError}`)
+        return
+      }
+
+      const response = await runMeetingScript({
+        baseUrl: config.llmBaseUrl,
+        apiKey: config.llmApiKey,
+        model: config.llmModel,
+        length: config.scriptLength,
+        tone: config.scriptTone,
+        tickets: [...fresh.doneInWindow, ...fresh.inProgressNow].map((ticket) => ({
+          key: ticket.key,
+          summary: ticket.summary,
+          status: ticket.status,
+          notes: ticket.comments.map((comment) => comment.bodyText),
+        })),
+      })
+
+      setMeetingScript(response.choices?.[0]?.message?.content?.trim() ?? "")
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : lastSuccessfulFollowUpResult
+            ? "请检查 LLM 配置。"
+            : "生成会议稿失败"
+
+      setMeetingScript(`无法生成会议稿：${message}`)
+    } finally {
+      setMeetingScriptLoading(false)
+    }
+  }
+
   return (
     <main className="min-h-screen bg-[var(--app-canvas)] text-slate-900">
       <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-6 px-6 py-8">
         <header className="rounded-3xl border border-slate-200 bg-white/90 p-6 shadow-sm">
           <p className="text-sm font-medium uppercase tracking-[0.24em] text-teal-700">
-            Sahara Board
+            {BOARD_SCOPE.label}
           </p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">
             Sahara Weekly Review
@@ -79,14 +169,30 @@ function App() {
             value="follow-up"
             className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm"
           >
-            Run Follow-up to load owner prompts and ticket details.
+            <FollowUpTab
+              result={followUpResult}
+              loading={followUpLoading}
+              onRun={() => {
+                void handleRunFollowUp()
+              }}
+            />
           </TabsContent>
 
           <TabsContent
             value="meeting-script"
             className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm"
           >
-            Generate a fresh meeting script after Jira is updated.
+            <MeetingScriptTab
+              length={config.scriptLength}
+              tone={config.scriptTone}
+              output={meetingScript}
+              loading={meetingScriptLoading}
+              onGenerate={handleGenerateScript}
+              onLengthChange={(scriptLength) =>
+                setConfig((current) => ({ ...current, scriptLength }))
+              }
+              onToneChange={(scriptTone) => setConfig((current) => ({ ...current, scriptTone }))}
+            />
           </TabsContent>
         </Tabs>
       </div>
