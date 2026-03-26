@@ -8,17 +8,33 @@ import { fetchCommentsForIssues } from "@/lib/jira/comments"
 import { searchIssues } from "@/lib/jira/search"
 import { fetchStatusCategoryById } from "@/lib/jira/statuses"
 import { validateInitiativeKey } from "@/lib/jira/validation"
-import { buildChatCompletionBody, requestChatCompletion } from "@/lib/llm/client"
-import { buildAssigneePromptRequest } from "@/lib/llm/prompts"
+import {
+  buildAssigneeTreePrompt,
+  type FollowUpHierarchyNode,
+  type FollowUpIssue,
+} from "./issue-tree"
 import type { FollowUpRunStatus, FollowUpStage } from "./progress"
 
-type DecoratedIssue = {
+type DecoratedIssue = FollowUpIssue
+
+type SearchIssue = {
   key: string
-  summary: string
-  assignee: string
-  status: string
-  jiraUrl: string
-  comments: Array<{ id: string; bodyText: string }>
+  issueType?: string
+  hierarchyPath?: FollowUpHierarchyNode[]
+  latestStatusChange?: {
+    fromStatus: string
+    toStatus: string
+    changedAt: string
+  }
+  fields: {
+    summary: string
+    assignee?: { displayName?: string } | null
+    status: {
+      id: string
+      name?: string
+      statusCategory: { key: string }
+    }
+  }
 }
 
 type AssigneeGroup = {
@@ -27,9 +43,51 @@ type AssigneeGroup = {
   prompt: string
 }
 
+type ValidInitiative = {
+  key: string
+  summary: string
+}
+
+function createHierarchyNode(
+  siteUrl: string,
+  key: string,
+  summary: string,
+  issueType: string,
+): FollowUpHierarchyNode {
+  return {
+    key,
+    summary,
+    issueType,
+    jiraUrl: `${siteUrl}/browse/${key}`,
+  }
+}
+
+function dedupeIssuesByKey<T extends { key: string }>(issues: T[]) {
+  const seen = new Set<string>()
+  const unique: T[] = []
+
+  for (const issue of issues) {
+    if (seen.has(issue.key)) {
+      continue
+    }
+
+    seen.add(issue.key)
+    unique.push(issue)
+  }
+
+  return unique
+}
+
+function logFollowUpDebug(event: string, details: Record<string, unknown>) {
+  console.info("[follow-up]", {
+    event,
+    ...details,
+  })
+}
+
 function groupByAssignee(issues: DecoratedIssue[]): AssigneeGroup[] {
   return Object.entries(
-    issues.reduce<Record<string, typeof issues>>((acc, issue) => {
+    dedupeIssuesByKey(issues).reduce<Record<string, typeof issues>>((acc, issue) => {
       const key = issue.assignee || "Unassigned"
       acc[key] ??= []
       acc[key].push(issue)
@@ -38,46 +96,8 @@ function groupByAssignee(issues: DecoratedIssue[]): AssigneeGroup[] {
   ).map(([name, tickets]) => ({
     name,
     tickets,
-    prompt: `${name}，麻烦你在会前确认一下这些 ticket 的最新状态：\n${tickets
-      .map((ticket) => `- ${ticket.key}: ${ticket.summary} [${ticket.status}]`)
-      .join("\n")}`,
+    prompt: buildAssigneeTreePrompt(name, tickets),
   }))
-}
-
-async function rewriteAssigneePrompt(
-  assignee: AssigneeGroup,
-  llm: {
-    baseUrl: string
-    apiKey: string
-    model: string
-  },
-) {
-  if (!llm.baseUrl || !llm.apiKey || !llm.model) {
-    return assignee.prompt
-  }
-
-  try {
-    const response = await requestChatCompletion(
-      llm.baseUrl,
-      llm.apiKey,
-      buildChatCompletionBody({
-        model: llm.model,
-        ...buildAssigneePromptRequest(
-          assignee.name,
-          assignee.tickets.map((ticket) => ({
-            key: ticket.key,
-            summary: ticket.summary,
-            status: ticket.status,
-          })),
-        ),
-      }),
-    )
-
-    const prompt = response.choices?.[0]?.message?.content?.trim()
-    return prompt || assignee.prompt
-  } catch {
-    return assignee.prompt
-  }
 }
 
 export async function runFollowUp(input: {
@@ -136,22 +156,44 @@ export async function runFollowUp(input: {
 
   try {
     emitRunning("validatingInitiatives")
+    logFollowUpDebug("run-start", {
+      initiativeKeys: input.initiativeKeys,
+      baseJql: input.baseJql,
+      start: input.start,
+      end: input.end,
+    })
     const validated = await Promise.all(
       input.initiativeKeys.map((key) =>
         validateInitiativeKey(jiraAuth, key),
       ),
     )
 
-    const validKeys = validated.filter((item) => item.state === "valid").map((item) => item.key)
+    const validInitiatives: ValidInitiative[] = validated
+      .filter((item) => item.state === "valid")
+      .map((item) => ({
+        key: item.key,
+        summary: item.summary,
+      }))
+    const validKeys = validInitiatives.map((item) => item.key)
     invalidKeys = validated
       .filter((item) => item.state === "invalid")
       .map((item) => item.key)
+    logFollowUpDebug("validation-result", {
+      validKeys,
+      invalidKeys,
+    })
 
     if (!validKeys.length) {
+      logFollowUpDebug("empty-result", {
+        reason: "no-valid-initiatives",
+        baseJql: input.baseJql,
+        validKeys,
+        invalidKeys,
+      })
       emitDone()
       return {
         assignees: [],
-        doneInWindow: [],
+        changedInWindow: [],
         inProgressNow: [],
         invalidKeys,
         stageError: null,
@@ -162,53 +204,155 @@ export async function runFollowUp(input: {
     const statusCategoryById = await fetchStatusCategoryById(jiraAuth)
 
     emitRunning("searchingEpics")
-    const epicSearch = await searchIssues<any>({
-      siteUrl: input.siteUrl,
-      email: input.email,
-      apiToken: input.apiToken,
-      jql: buildEpicsJql(input.baseJql, validKeys),
-      fields: ["summary", "assignee", "status", "updated"],
-    })
+    const epics: SearchIssue[] = []
+    for (const initiative of validInitiatives) {
+      const epicsJql = buildEpicsJql(input.baseJql, [initiative.key])
+      logFollowUpDebug("search", {
+        step: "epics",
+        parentKey: initiative.key,
+        jql: epicsJql,
+      })
+      const epicSearch = await searchIssues<SearchIssue>({
+        siteUrl: input.siteUrl,
+        email: input.email,
+        apiToken: input.apiToken,
+        jql: epicsJql,
+        fields: ["summary", "assignee", "status", "updated"],
+      })
+      const initiativeNode = createHierarchyNode(
+        input.siteUrl,
+        initiative.key,
+        initiative.summary,
+        "Initiative",
+      )
+      const decoratedEpics = epicSearch.issues.map((issue) => ({
+        ...issue,
+        issueType: "Epic",
+        hierarchyPath: [
+          initiativeNode,
+          createHierarchyNode(input.siteUrl, issue.key, issue.fields.summary, "Epic"),
+        ],
+      }))
+      epics.push(...decoratedEpics)
+      logFollowUpDebug("search-result", {
+        step: "epics",
+        parentKey: initiative.key,
+        count: decoratedEpics.length,
+      })
+    }
 
-    const epicKeys = epicSearch.issues.map((issue) => issue.key)
-    let resolvedChildSearch = { issues: [] as any[] }
-    if (epicKeys.length) {
+    let children: SearchIssue[] = []
+    if (epics.length) {
       emitRunning("searchingChildIssues")
-      resolvedChildSearch = await searchIssues<any>({
-        siteUrl: input.siteUrl,
-        email: input.email,
-        apiToken: input.apiToken,
-        jql: buildChildrenJql(input.baseJql, epicKeys),
-        fields: ["summary", "assignee", "status", "updated"],
-      })
+      const resolvedChildren: SearchIssue[] = []
+      for (const epic of epics) {
+        const childrenJql = buildChildrenJql(input.baseJql, [epic.key])
+        logFollowUpDebug("search", {
+          step: "children",
+          parentKey: epic.key,
+          jql: childrenJql,
+        })
+        const childSearch = await searchIssues<SearchIssue>({
+          siteUrl: input.siteUrl,
+          email: input.email,
+          apiToken: input.apiToken,
+          jql: childrenJql,
+          fields: ["summary", "assignee", "status", "updated"],
+        })
+        const decoratedChildren = childSearch.issues.map((issue) => ({
+          ...issue,
+          issueType: "Ticket",
+          hierarchyPath: [
+            ...(epic.hierarchyPath ?? []),
+            createHierarchyNode(input.siteUrl, issue.key, issue.fields.summary, "Ticket"),
+          ],
+        }))
+        resolvedChildren.push(...decoratedChildren)
+        logFollowUpDebug("search-result", {
+          step: "children",
+          parentKey: epic.key,
+          count: decoratedChildren.length,
+        })
+      }
+      children = resolvedChildren
     }
 
-    const childKeys = resolvedChildSearch.issues.map((issue) => issue.key)
-    let resolvedSubtaskSearch = { issues: [] as any[] }
-    if (childKeys.length) {
+    let subtasks: SearchIssue[] = []
+    if (children.length) {
       emitRunning("searchingSubtasks")
-      resolvedSubtaskSearch = await searchIssues<any>({
-        siteUrl: input.siteUrl,
-        email: input.email,
-        apiToken: input.apiToken,
-        jql: buildSubtasksJql(input.baseJql, childKeys),
-        fields: ["summary", "assignee", "status", "updated"],
-      })
+      const resolvedSubtasks: SearchIssue[] = []
+      for (const child of children) {
+        const subtasksJql = buildSubtasksJql(input.baseJql, [child.key])
+        logFollowUpDebug("search", {
+          step: "subtasks",
+          parentKey: child.key,
+          jql: subtasksJql,
+        })
+        const subtaskSearch = await searchIssues<SearchIssue>({
+          siteUrl: input.siteUrl,
+          email: input.email,
+          apiToken: input.apiToken,
+          jql: subtasksJql,
+          fields: ["summary", "assignee", "status", "updated"],
+        })
+        const decoratedSubtasks = subtaskSearch.issues.map((issue) => ({
+          ...issue,
+          issueType: "Sub-task",
+          hierarchyPath: [
+            ...(child.hierarchyPath ?? []),
+            createHierarchyNode(input.siteUrl, issue.key, issue.fields.summary, "Sub-task"),
+          ],
+        }))
+        resolvedSubtasks.push(...decoratedSubtasks)
+        logFollowUpDebug("search-result", {
+          step: "subtasks",
+          parentKey: child.key,
+          count: decoratedSubtasks.length,
+        })
+      }
+      subtasks = resolvedSubtasks
     }
 
-    const descendants = [
-      ...epicSearch.issues,
-      ...resolvedChildSearch.issues,
-      ...resolvedSubtaskSearch.issues,
-    ]
+    const rawDescendants = [...epics, ...children, ...subtasks]
+    const descendants = dedupeIssuesByKey(rawDescendants)
+    if (rawDescendants.length !== descendants.length) {
+      logFollowUpDebug("dedupe", {
+        rawDescendantsCount: rawDescendants.length,
+        uniqueDescendantsCount: descendants.length,
+        duplicateCount: rawDescendants.length - descendants.length,
+      })
+    }
     const buckets = deriveReviewBuckets(
       descendants,
       input.start,
       input.end,
       statusCategoryById,
     )
+    const statusCategoryCounts = descendants.reduce<Record<string, number>>((acc, issue) => {
+      const key = issue.fields.status?.statusCategory?.key ?? "unknown"
+      acc[key] = (acc[key] ?? 0) + 1
+      return acc
+    }, {})
+    logFollowUpDebug("bucket-summary", {
+      descendantsCount: descendants.length,
+      statusCategoryCounts,
+      changedInWindowCount: buckets.changedInWindow.length,
+      inProgressNowCount: buckets.inProgressNow.length,
+    })
+    if (descendants.length > 0 && buckets.inProgressNow.length === 0) {
+      logFollowUpDebug("status-sample", {
+        sample: descendants.slice(0, 10).map((issue) => ({
+          key: issue.key,
+          statusName: issue.fields.status?.name ?? "Unknown",
+          statusCategoryKey: issue.fields.status?.statusCategory?.key ?? "unknown",
+        })),
+      })
+    }
 
-    const issuesNeedingComments = [...buckets.doneInWindow, ...buckets.inProgressNow]
+    const issuesNeedingComments = dedupeIssuesByKey([
+      ...buckets.changedInWindow,
+      ...buckets.inProgressNow,
+    ])
     let resolvedCommentsByIssue: Record<string, Array<{ id: string; bodyText: string }>> = {}
     if (issuesNeedingComments.length) {
       emitRunning("fetchingComments")
@@ -218,37 +362,50 @@ export async function runFollowUp(input: {
       )
     }
 
-    const decorate = (issue: any) => ({
+    const decorate = (issue: SearchIssue): DecoratedIssue => ({
       key: issue.key,
       summary: issue.fields.summary,
+      issueType: issue.issueType ?? "Ticket",
       assignee: issue.fields.assignee?.displayName ?? "Unassigned",
       status: issue.fields.status?.name ?? "Unknown",
+      statusChange: issue.latestStatusChange,
       jiraUrl: `${input.siteUrl}/browse/${issue.key}`,
       comments: resolvedCommentsByIssue[issue.key] ?? [],
+      hierarchyPath:
+        issue.hierarchyPath ??
+        [
+          createHierarchyNode(
+            input.siteUrl,
+            issue.key,
+            issue.fields.summary,
+            issue.issueType ?? "Ticket",
+          ),
+        ],
     })
 
-    const doneInWindow = buckets.doneInWindow.map(decorate)
-    const inProgressNow = buckets.inProgressNow.map(decorate)
-    const assigneeGroups = groupByAssignee([...doneInWindow, ...inProgressNow])
+    const changedInWindow = dedupeIssuesByKey(buckets.changedInWindow).map(decorate)
+    const inProgressNow = dedupeIssuesByKey(buckets.inProgressNow).map(decorate)
+    const assigneeGroups = groupByAssignee([...changedInWindow, ...inProgressNow])
     let assignees: AssigneeGroup[] = []
     if (assigneeGroups.length) {
       emitRunning("draftingAssigneePrompts")
-      assignees = await Promise.all(
-        assigneeGroups.map(async (assignee) => ({
-          ...assignee,
-          prompt: await rewriteAssigneePrompt(assignee, {
-            baseUrl: input.llmBaseUrl,
-            apiKey: input.llmApiKey,
-            model: input.llmModel,
-          }),
-        })),
-      )
+      assignees = assigneeGroups
+    }
+
+    if (!changedInWindow.length && !inProgressNow.length) {
+      logFollowUpDebug("empty-result", {
+        reason: "no-tickets-in-buckets",
+        baseJql: input.baseJql,
+        validKeys,
+        invalidKeys,
+        descendantsCount: descendants.length,
+      })
     }
 
     emitDone()
     return {
       assignees,
-      doneInWindow,
+      changedInWindow,
       inProgressNow,
       invalidKeys,
       stageError: null,
@@ -257,7 +414,7 @@ export async function runFollowUp(input: {
     emitFailed(error instanceof Error ? error.message : "Failed to run follow-up")
     return {
       assignees: [],
-      doneInWindow: [],
+      changedInWindow: [],
       inProgressNow: [],
       invalidKeys,
       stageError: error instanceof Error ? error.message : "Failed to run follow-up",

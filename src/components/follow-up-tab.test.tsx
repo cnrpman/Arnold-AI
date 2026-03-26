@@ -8,7 +8,7 @@ describe("FollowUpTab", () => {
       <FollowUpTab
         result={{
           assignees: [],
-          doneInWindow: [],
+          changedInWindow: [],
           inProgressNow: [],
           invalidKeys: [],
           stageError: null,
@@ -28,6 +28,33 @@ describe("FollowUpTab", () => {
     expect(screen.getByText("Searching epics")).toBeVisible()
 
     const headings = screen.getAllByRole("heading", { level: 2 }).map((node) => node.textContent)
-    expect(headings).toEqual(["Ask by assignee", "Done in window", "In Progress now"])
+    expect(headings).toEqual(["Ask by assignee", "Status changed in window", "In Progress now"])
+  })
+
+  it("shows an empty result hint when no tickets matched the current scope", () => {
+    render(
+      <FollowUpTab
+        result={{
+          assignees: [],
+          changedInWindow: [],
+          inProgressNow: [],
+          invalidKeys: [],
+          stageError: null,
+        }}
+        runStatus={{
+          state: "success",
+          stage: "done",
+          startedAt: 0,
+          finishedAt: 1,
+          errorMessage: null,
+        }}
+      />,
+    )
+
+    expect(
+      screen.getByText(
+        "No tickets matched the current board scope, hierarchy query, and time window. Check the browser console logs for the exact JQL and counts.",
+      ),
+    ).toBeVisible()
   })
 })

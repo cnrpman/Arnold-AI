@@ -51,7 +51,7 @@ describe("App", () => {
   it("renders the weekly review shell", () => {
     runFollowUpMock.mockResolvedValue({
       assignees: [],
-      doneInWindow: [],
+      changedInWindow: [],
       inProgressNow: [],
       invalidKeys: [],
       stageError: null,
@@ -75,7 +75,7 @@ describe("App", () => {
     const user = userEvent.setup()
     const deferred = createDeferred<{
       assignees: []
-      doneInWindow: []
+      changedInWindow: []
       inProgressNow: []
       invalidKeys: []
       stageError: null
@@ -112,7 +112,7 @@ describe("App", () => {
     await act(async () => {
       deferred.resolve({
         assignees: [],
-        doneInWindow: [],
+        changedInWindow: [],
         inProgressNow: [],
         invalidKeys: [],
         stageError: null,
@@ -133,7 +133,7 @@ describe("App", () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     const deferred = createDeferred<{
       assignees: []
-      doneInWindow: []
+      changedInWindow: []
       inProgressNow: []
       invalidKeys: []
       stageError: null
@@ -172,7 +172,7 @@ describe("App", () => {
     await act(async () => {
       deferred.resolve({
         assignees: [],
-        doneInWindow: [],
+        changedInWindow: [],
         inProgressNow: [],
         invalidKeys: [],
         stageError: null,
@@ -197,7 +197,7 @@ describe("App", () => {
 
       return {
         assignees: [],
-        doneInWindow: [],
+        changedInWindow: [],
         inProgressNow: [],
         invalidKeys: [],
         stageError: "Jira request failed (500)",

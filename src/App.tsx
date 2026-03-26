@@ -19,7 +19,7 @@ type FollowUpResult = Awaited<ReturnType<typeof runFollowUp>>
 
 const EMPTY_FOLLOW_UP_RESULT: FollowUpResult = {
   assignees: [],
-  doneInWindow: [],
+  changedInWindow: [],
   inProgressNow: [],
   invalidKeys: [],
   stageError: null,
@@ -186,7 +186,7 @@ function App() {
         error instanceof Error ? error.message : "Failed to run follow-up"
       const fallback = {
         assignees: [],
-        doneInWindow: [],
+        changedInWindow: [],
         inProgressNow: [],
         invalidKeys: [],
         stageError: message,
@@ -224,7 +224,7 @@ function App() {
         model: config.llmModel,
         length: config.scriptLength,
         tone: config.scriptTone,
-        tickets: [...fresh.doneInWindow, ...fresh.inProgressNow].map((ticket) => ({
+        tickets: [...fresh.changedInWindow, ...fresh.inProgressNow].map((ticket) => ({
           key: ticket.key,
           summary: ticket.summary,
           status: ticket.status,
