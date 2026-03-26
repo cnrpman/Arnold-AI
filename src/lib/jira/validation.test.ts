@@ -10,8 +10,9 @@ describe("validateInitiativeKey", () => {
     await expect(
       validateInitiativeKey(
         {
-          cloudId: "cloud-123",
-          accessToken: "jira-access-token",
+          siteUrl: "https://example.atlassian.net",
+          email: "jun@example.com",
+          apiToken: "jira-api-token",
         },
         "BAD-1",
       ),
@@ -31,8 +32,9 @@ describe("validateInitiativeKey", () => {
     await expect(
       validateInitiativeKey(
         {
-          cloudId: "cloud-123",
-          accessToken: "jira-access-token",
+          siteUrl: "https://example.atlassian.net",
+          email: "jun@example.com",
+          apiToken: "jira-api-token",
         },
         "ABC-1",
       ),

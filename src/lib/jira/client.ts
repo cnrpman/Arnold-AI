@@ -1,13 +1,15 @@
 type JiraFetchArgs = {
-  cloudId: string
-  accessToken: string
+  siteUrl: string
+  email: string
+  apiToken: string
   path: string
   init?: RequestInit
 }
 
 export type JiraApiAuth = {
-  cloudId: string
-  accessToken: string
+  siteUrl: string
+  email: string
+  apiToken: string
 }
 
 export class JiraRequestError extends Error {
@@ -19,28 +21,43 @@ export class JiraRequestError extends Error {
   }
 }
 
-export function buildBearerAuthHeader(accessToken: string) {
-  return `Bearer ${accessToken}`
+export function buildJiraProxyUrl() {
+  return "/api/jira"
 }
 
-export function buildJiraApiUrl(cloudId: string, path: string) {
-  return `https://api.atlassian.com/ex/jira/${cloudId}${path}`
+function normalizeRequestBody(body: RequestInit["body"]) {
+  if (!body || typeof body !== "string") {
+    return body
+  }
+
+  try {
+    return JSON.parse(body)
+  } catch {
+    return body
+  }
 }
 
 export async function jiraFetchJson<T>({
-  cloudId,
-  accessToken,
+  siteUrl,
+  email,
+  apiToken,
   path,
   init,
 }: JiraFetchArgs): Promise<T> {
-  const response = await fetch(buildJiraApiUrl(cloudId, path), {
-    ...init,
+  const response = await fetch(buildJiraProxyUrl(), {
+    method: "POST",
     headers: {
       Accept: "application/json",
-      Authorization: buildBearerAuthHeader(accessToken),
       "Content-Type": "application/json",
-      ...(init?.headers ?? {}),
     },
+    body: JSON.stringify({
+      siteUrl,
+      email,
+      apiToken,
+      path,
+      method: init?.method ?? "GET",
+      body: normalizeRequestBody(init?.body),
+    }),
   })
 
   if (!response.ok) {

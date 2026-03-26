@@ -72,8 +72,8 @@ describe("ConfigStrip", () => {
         start="2026-03-19T17:00:00+08:00"
         end="2026-03-26T17:00:00+08:00"
         jiraSiteUrl=""
-        jiraClientId=""
-        jiraClientSecret=""
+        jiraEmail=""
+        jiraApiToken=""
         jiraConfigured={false}
         jiraConnected={false}
         llmBaseUrl=""
@@ -102,5 +102,36 @@ describe("ConfigStrip", () => {
     fireEvent.change(endInput, { target: { value: "2026-03-27T18:45" } })
 
     expect(onEndChange).toHaveBeenLastCalledWith("2026-03-27T18:45:00+08:00")
+  })
+
+  it("shows jira email and api token fields for local auth", () => {
+    render(
+      <ConfigStrip
+        initiativeKeys={[]}
+        validationState={{}}
+        start="2026-03-19T17:00:00+08:00"
+        end="2026-03-26T17:00:00+08:00"
+        jiraSiteUrl="https://example.atlassian.net"
+        jiraEmail="jun@example.com"
+        jiraApiToken="jira-api-token"
+        jiraConfigured
+        jiraConnected={false}
+        llmBaseUrl=""
+        llmModel=""
+        llmApiKey=""
+        llmReady={false}
+        jiraCheckLabel="Not checked"
+        onInitiativeChange={() => undefined}
+        onStartChange={() => undefined}
+        onEndChange={() => undefined}
+        onValidateJira={() => undefined}
+        onJiraFieldChange={() => undefined}
+        onLlmFieldChange={() => undefined}
+      />,
+    )
+
+    expect(screen.getByDisplayValue("jun@example.com")).toBeInTheDocument()
+    expect(screen.getByDisplayValue("jira-api-token")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Validate Jira" })).toBeInTheDocument()
   })
 })

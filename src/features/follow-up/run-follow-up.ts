@@ -81,8 +81,8 @@ async function rewriteAssigneePrompt(
 
 export async function runFollowUp(input: {
   siteUrl: string
-  cloudId: string
-  accessToken: string
+  email: string
+  apiToken: string
   initiativeKeys: string[]
   start: string
   end: string
@@ -92,17 +92,16 @@ export async function runFollowUp(input: {
   llmModel: string
 }) {
   let invalidKeys: string[] = []
+  const jiraAuth = {
+    siteUrl: input.siteUrl,
+    email: input.email,
+    apiToken: input.apiToken,
+  }
 
   try {
     const validated = await Promise.all(
       input.initiativeKeys.map((key) =>
-        validateInitiativeKey(
-          {
-            cloudId: input.cloudId,
-            accessToken: input.accessToken,
-          },
-          key,
-        ),
+        validateInitiativeKey(jiraAuth, key),
       ),
     )
 
@@ -121,11 +120,12 @@ export async function runFollowUp(input: {
       }
     }
 
-    const statusCategoryById = await fetchStatusCategoryById(input.cloudId, input.accessToken)
+    const statusCategoryById = await fetchStatusCategoryById(jiraAuth)
 
     const epicSearch = await searchIssues<any>({
-      cloudId: input.cloudId,
-      accessToken: input.accessToken,
+      siteUrl: input.siteUrl,
+      email: input.email,
+      apiToken: input.apiToken,
       jql: buildEpicsJql(input.baseJql, validKeys),
       fields: ["summary", "assignee", "status", "updated"],
     })
@@ -133,8 +133,9 @@ export async function runFollowUp(input: {
     const epicKeys = epicSearch.issues.map((issue) => issue.key)
     const childSearch = epicKeys.length
       ? await searchIssues<any>({
-          cloudId: input.cloudId,
-          accessToken: input.accessToken,
+          siteUrl: input.siteUrl,
+          email: input.email,
+          apiToken: input.apiToken,
           jql: buildChildrenJql(input.baseJql, epicKeys),
           fields: ["summary", "assignee", "status", "updated"],
         })
@@ -143,8 +144,9 @@ export async function runFollowUp(input: {
     const childKeys = childSearch.issues.map((issue) => issue.key)
     const subtaskSearch = childKeys.length
       ? await searchIssues<any>({
-          cloudId: input.cloudId,
-          accessToken: input.accessToken,
+          siteUrl: input.siteUrl,
+          email: input.email,
+          apiToken: input.apiToken,
           jql: buildSubtasksJql(input.baseJql, childKeys),
           fields: ["summary", "assignee", "status", "updated"],
         })
@@ -160,8 +162,7 @@ export async function runFollowUp(input: {
 
     const issuesNeedingComments = [...buckets.doneInWindow, ...buckets.inProgressNow]
     const commentsByIssue = await fetchCommentsForIssues(
-      input.cloudId,
-      input.accessToken,
+      jiraAuth,
       issuesNeedingComments.map((issue) => issue.key),
     )
 

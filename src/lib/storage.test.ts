@@ -16,12 +16,8 @@ describe("storage", () => {
   it("round-trips config values", () => {
     saveStoredConfig({
       jiraSiteUrl: "https://example.atlassian.net",
-      jiraClientId: "jira-client-id",
-      jiraClientSecret: "jira-client-secret",
-      jiraCloudId: "jira-cloud-id",
-      jiraAccessToken: "jira-access-token",
-      jiraRefreshToken: "jira-refresh-token",
-      jiraAccessTokenExpiresAt: "2026-03-26T18:00:00+08:00",
+      jiraEmail: "jun@example.com",
+      jiraApiToken: "jira-api-token",
       initiativeKeys: ["ABC-1", "ABC-2"],
       start: "2026-03-19T17:00:00+08:00",
       end: "2026-03-26T17:00:00+08:00",
@@ -33,11 +29,8 @@ describe("storage", () => {
     })
 
     expect(loadStoredConfig()).toMatchObject({
-      jiraClientId: "jira-client-id",
-      jiraClientSecret: "jira-client-secret",
-      jiraCloudId: "jira-cloud-id",
-      jiraAccessToken: "jira-access-token",
-      jiraRefreshToken: "jira-refresh-token",
+      jiraEmail: "jun@example.com",
+      jiraApiToken: "jira-api-token",
       initiativeKeys: ["ABC-1", "ABC-2"],
     })
   })

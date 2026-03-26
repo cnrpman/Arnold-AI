@@ -29,8 +29,8 @@ type Props = {
   start: string
   end: string
   jiraSiteUrl: string
-  jiraClientId: string
-  jiraClientSecret: string
+  jiraEmail: string
+  jiraApiToken: string
   jiraConfigured: boolean
   jiraConnected: boolean
   llmBaseUrl: string
@@ -42,7 +42,7 @@ type Props = {
   onStartChange: (value: string) => void
   onEndChange: (value: string) => void
   onValidateJira: () => Promise<void> | void
-  onJiraFieldChange: (field: "jiraSiteUrl" | "jiraClientId" | "jiraClientSecret", value: string) => void
+  onJiraFieldChange: (field: "jiraSiteUrl" | "jiraEmail" | "jiraApiToken", value: string) => void
   onLlmFieldChange: (field: "llmBaseUrl" | "llmModel" | "llmApiKey", value: string) => void
 }
 
@@ -52,8 +52,8 @@ export function ConfigStrip({
   start,
   end,
   jiraSiteUrl,
-  jiraClientId,
-  jiraClientSecret,
+  jiraEmail,
+  jiraApiToken,
   jiraConfigured,
   jiraConnected,
   llmBaseUrl,
@@ -115,19 +115,23 @@ export function ConfigStrip({
         <p className="mt-3 text-sm text-slate-700">{formatWindowDuration(start, end)}</p>
         <p className="mt-2 text-xs text-slate-500">
           Jira:{" "}
-          {jiraConnected ? "connected" : jiraConfigured ? "ready to connect" : "missing oauth settings"}{" "}
+          {jiraConnected
+            ? "validated"
+            : jiraConfigured
+              ? "ready to validate"
+              : "missing credentials"}{" "}
           · LLM:{" "}
           {llmReady ? "configured" : "missing credentials"}
         </p>
         <div className="mt-4 flex items-center gap-3">
           <Button type="button" variant="outline" onClick={() => void onValidateJira()}>
-            {jiraConnected ? "Reconnect Jira" : "Connect Jira"}
+            Validate Jira
           </Button>
           <p className="text-xs text-slate-500">{jiraCheckLabel}</p>
         </div>
       </div>
       <div>
-        <p className="text-xs uppercase tracking-[0.24em] text-slate-500">Jira OAuth</p>
+        <p className="text-xs uppercase tracking-[0.24em] text-slate-500">Jira</p>
         <Input
           className="mt-2 rounded-xl border-slate-200 px-3 py-2 text-sm"
           placeholder="https://example.atlassian.net"
@@ -136,16 +140,16 @@ export function ConfigStrip({
         />
         <Input
           className="mt-2 rounded-xl border-slate-200 px-3 py-2 text-sm"
-          placeholder="Atlassian OAuth client ID"
-          value={jiraClientId}
-          onChange={(event) => onJiraFieldChange("jiraClientId", event.target.value)}
+          placeholder="Atlassian account email"
+          value={jiraEmail}
+          onChange={(event) => onJiraFieldChange("jiraEmail", event.target.value)}
         />
         <Input
           className="mt-2 rounded-xl border-slate-200 px-3 py-2 text-sm"
-          placeholder="Atlassian OAuth client secret"
+          placeholder="Jira API token"
           type="password"
-          value={jiraClientSecret}
-          onChange={(event) => onJiraFieldChange("jiraClientSecret", event.target.value)}
+          value={jiraApiToken}
+          onChange={(event) => onJiraFieldChange("jiraApiToken", event.target.value)}
         />
       </div>
       <div>

@@ -7,12 +7,8 @@ const fallbackWindow = getDefaultWindow()
 
 const DEFAULT_CONFIG: StoredConfig = {
   jiraSiteUrl: "",
-  jiraClientId: "",
-  jiraClientSecret: "",
-  jiraCloudId: "",
-  jiraAccessToken: "",
-  jiraRefreshToken: "",
-  jiraAccessTokenExpiresAt: "",
+  jiraEmail: "",
+  jiraApiToken: "",
   initiativeKeys: [],
   start: fallbackWindow.start,
   end: fallbackWindow.end,

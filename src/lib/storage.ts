@@ -6,12 +6,8 @@ import { getDefaultWindow } from "@/lib/time-window"
 
 export type StoredConfig = {
   jiraSiteUrl: string
-  jiraClientId: string
-  jiraClientSecret: string
-  jiraCloudId: string
-  jiraAccessToken: string
-  jiraRefreshToken: string
-  jiraAccessTokenExpiresAt: string
+  jiraEmail: string
+  jiraApiToken: string
   initiativeKeys: string[]
   start: string
   end: string
@@ -55,17 +51,8 @@ function sanitizeStoredConfig(value: unknown): StoredConfig | null {
 
   return {
     jiraSiteUrl: typeof config.jiraSiteUrl === "string" ? config.jiraSiteUrl : "",
-    jiraClientId: typeof config.jiraClientId === "string" ? config.jiraClientId : "",
-    jiraClientSecret:
-      typeof config.jiraClientSecret === "string" ? config.jiraClientSecret : "",
-    jiraCloudId: typeof config.jiraCloudId === "string" ? config.jiraCloudId : "",
-    jiraAccessToken: typeof config.jiraAccessToken === "string" ? config.jiraAccessToken : "",
-    jiraRefreshToken:
-      typeof config.jiraRefreshToken === "string" ? config.jiraRefreshToken : "",
-    jiraAccessTokenExpiresAt:
-      typeof config.jiraAccessTokenExpiresAt === "string"
-        ? normalizeWindowValue(config.jiraAccessTokenExpiresAt, "")
-        : "",
+    jiraEmail: typeof config.jiraEmail === "string" ? config.jiraEmail : "",
+    jiraApiToken: typeof config.jiraApiToken === "string" ? config.jiraApiToken : "",
     initiativeKeys:
       Array.isArray(config.initiativeKeys) &&
       config.initiativeKeys.every((token) => typeof token === "string")

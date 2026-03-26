@@ -3,8 +3,9 @@ import type { JiraIssue, JiraSelf } from "./types"
 
 export async function validateJiraConnection(auth: JiraApiAuth) {
   return jiraFetchJson<JiraSelf>({
-    cloudId: auth.cloudId,
-    accessToken: auth.accessToken,
+    siteUrl: auth.siteUrl,
+    email: auth.email,
+    apiToken: auth.apiToken,
     path: "/rest/api/3/myself",
   })
 }
@@ -12,8 +13,9 @@ export async function validateJiraConnection(auth: JiraApiAuth) {
 export async function validateInitiativeKey(auth: JiraApiAuth, issueKey: string) {
   try {
     const issue = await jiraFetchJson<JiraIssue>({
-      cloudId: auth.cloudId,
-      accessToken: auth.accessToken,
+      siteUrl: auth.siteUrl,
+      email: auth.email,
+      apiToken: auth.apiToken,
       path: `/rest/api/3/issue/${issueKey}?fields=summary`,
     })
 

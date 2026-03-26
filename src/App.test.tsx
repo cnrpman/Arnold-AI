@@ -13,5 +13,8 @@ describe("App", () => {
     expect(
       screen.getByRole("tab", { name: "Meeting Script" }),
     ).toBeInTheDocument()
+    expect(screen.getByPlaceholderText("Atlassian account email")).toBeInTheDocument()
+    expect(screen.getByPlaceholderText("Jira API token")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Validate Jira" })).toBeInTheDocument()
   })
 })

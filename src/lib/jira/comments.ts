@@ -1,4 +1,4 @@
-import { jiraFetchJson } from "./client"
+import { jiraFetchJson, type JiraApiAuth } from "./client"
 
 export function adfToPlainText(node: any): string {
   if (!node) return ""
@@ -10,11 +10,7 @@ export function adfToPlainText(node: any): string {
     .join(node.type === "paragraph" ? "" : "")
 }
 
-export async function fetchCommentsForIssues(
-  cloudId: string,
-  accessToken: string,
-  issueKeys: string[],
-) {
+export async function fetchCommentsForIssues(auth: JiraApiAuth, issueKeys: string[]) {
   const entries = await Promise.all(
     issueKeys.map(async (issueKey) => {
       const comments: Array<{ id: string; bodyText: string }> = []
@@ -28,8 +24,9 @@ export async function fetchCommentsForIssues(
           maxResults: number
           total: number
         }>({
-          cloudId,
-          accessToken,
+          siteUrl: auth.siteUrl,
+          email: auth.email,
+          apiToken: auth.apiToken,
           path: `/rest/api/3/issue/${issueKey}/comment?startAt=${startAt}&maxResults=100`,
         })
 

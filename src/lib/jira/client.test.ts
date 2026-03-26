@@ -1,20 +1,46 @@
-import { buildBearerAuthHeader, buildJiraApiUrl, jiraFetchJson } from "./client"
+import { buildJiraProxyUrl, jiraFetchJson } from "./client"
 
-describe("buildBearerAuthHeader", () => {
-  it("builds bearer auth from an access token", () => {
-    expect(buildBearerAuthHeader("jira-access-token")).toBe("Bearer jira-access-token")
-  })
-})
-
-describe("buildJiraApiUrl", () => {
-  it("targets api.atlassian.com using the cloud id", () => {
-    expect(buildJiraApiUrl("cloud-123", "/rest/api/3/myself")).toBe(
-      "https://api.atlassian.com/ex/jira/cloud-123/rest/api/3/myself",
-    )
+describe("buildJiraProxyUrl", () => {
+  it("targets the local jira proxy endpoint", () => {
+    expect(buildJiraProxyUrl()).toBe("/api/jira")
   })
 })
 
 describe("jiraFetchJson", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("posts Jira credentials and request metadata to the local proxy", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ displayName: "Jun" })))
+    vi.stubGlobal("fetch", fetchMock)
+
+    await jiraFetchJson({
+      siteUrl: "https://example.atlassian.net",
+      email: "jun@example.com",
+      apiToken: "jira-api-token",
+      path: "/rest/api/3/myself",
+    })
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/jira",
+      expect.objectContaining({
+        method: "POST",
+        headers: expect.objectContaining({
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        }),
+        body: JSON.stringify({
+          siteUrl: "https://example.atlassian.net",
+          email: "jun@example.com",
+          apiToken: "jira-api-token",
+          path: "/rest/api/3/myself",
+          method: "GET",
+        }),
+      }),
+    )
+  })
+
   it("throws a staged error when Jira returns a non-2xx response", async () => {
     vi.stubGlobal(
       "fetch",
@@ -25,8 +51,9 @@ describe("jiraFetchJson", () => {
 
     await expect(
       jiraFetchJson({
-        cloudId: "cloud-123",
-        accessToken: "jira-access-token",
+        siteUrl: "https://example.atlassian.net",
+        email: "jun@example.com",
+        apiToken: "jira-api-token",
         path: "/rest/api/3/myself",
       }),
     ).rejects.toThrow("Jira request failed (401)")

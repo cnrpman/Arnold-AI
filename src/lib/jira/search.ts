@@ -1,21 +1,23 @@
 import { jiraFetchJson } from "./client"
 
 export async function searchIssues<T>(input: {
-  cloudId: string
-  accessToken: string
+  siteUrl: string
+  email: string
+  apiToken: string
   jql: string
   fields: string[]
 }) {
   return jiraFetchJson<{ issues: T[] }>({
-    cloudId: input.cloudId,
-    accessToken: input.accessToken,
-    path: "/rest/api/3/search",
+    siteUrl: input.siteUrl,
+    email: input.email,
+    apiToken: input.apiToken,
+    path: "/rest/api/3/search/jql",
     init: {
       method: "POST",
       body: JSON.stringify({
         jql: input.jql,
         fields: input.fields,
-        expand: ["changelog"],
+        expand: "changelog",
         maxResults: 200,
       }),
     },
