@@ -37,7 +37,7 @@ function groupByAssignee(issues: DecoratedIssue[]): AssigneeGroup[] {
   ).map(([name, tickets]) => ({
     name,
     tickets,
-    prompt: `${name}, can you check these tickets before the meeting?\n${tickets
+    prompt: `${name}，麻烦你在会前确认一下这些 ticket 的最新状态：\n${tickets
       .map((ticket) => `- ${ticket.key}: ${ticket.summary} [${ticket.status}]`)
       .join("\n")}`,
   }))

@@ -12,7 +12,7 @@ export function AssigneePromptCard({
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="font-medium text-slate-900">{name}</p>
-          <p className="mt-1 text-sm text-slate-600">Ready to copy into chat or Slack.</p>
+          <p className="mt-1 text-sm text-slate-600">可直接复制去跟进责任人。</p>
         </div>
         <Button
           type="button"

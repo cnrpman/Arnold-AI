@@ -6,9 +6,10 @@ type AssigneeTicket = {
 
 export function buildAssigneePromptRequest(name: string, tickets: AssigneeTicket[]) {
   return {
-    system: "Write short, natural follow-up messages for Jira owners. Be direct and plain.",
-    user: `${name} owns these tickets:\n${tickets
+    system:
+      "你是 Jira 周常跟进助手。请用简短、自然、直接的中文，生成一条可直接发给责任人的跟进消息。",
+    user: `${name} 当前名下有这些 ticket：\n${tickets
       .map((ticket) => `- ${ticket.key}: ${ticket.summary} [${ticket.status}]`)
-      .join("\n")}\n\nWrite one short follow-up message.`,
+      .join("\n")}\n\n请输出一条简短中文跟进消息。`,
   }
 }
