@@ -16,6 +16,22 @@ type Props = {
 export function InitiativeTokenInput({ value, validationState, onChange }: Props) {
   const [draft, setDraft] = useState("")
 
+  function getBadgeClass(token: string) {
+    if (validationState[token] === "invalid") {
+      return "border-red-300 bg-red-50 text-red-700"
+    }
+
+    if (validationState[token] === "checking") {
+      return "border-slate-300 bg-slate-100 text-slate-600"
+    }
+
+    if (validationState[token] === "valid") {
+      return "border-teal-200 bg-teal-50 text-teal-800"
+    }
+
+    return "border-slate-200 bg-slate-50 text-slate-700"
+  }
+
   function flushDraft(nextDraft: string) {
     const nextTokens = parseInitiativeTokens(`${value.join(" ")} ${nextDraft}`)
     onChange(nextTokens)
@@ -40,17 +56,7 @@ export function InitiativeTokenInput({ value, validationState, onChange }: Props
     <div className="rounded-2xl border border-slate-200 bg-white px-3 py-3">
       <div className="mb-2 flex flex-wrap gap-2">
         {value.map((token) => (
-          <Badge
-            key={token}
-            variant="outline"
-            className={
-              validationState[token] === "invalid"
-                ? "border-red-300 bg-red-50 text-red-700"
-                : validationState[token] === "checking"
-                  ? "border-slate-300 bg-slate-100 text-slate-600"
-                  : "border-teal-200 bg-teal-50 text-teal-800"
-            }
-          >
+          <Badge key={token} variant="outline" className={getBadgeClass(token)}>
             {token}
             <button
               type="button"

@@ -22,7 +22,9 @@ const EMPTY_FOLLOW_UP_RESULT: FollowUpResult = {
 
 function App() {
   const { config, setConfig } = usePersistentConfig()
-  const [validationState] = useState<Record<string, "valid" | "invalid" | "checking">>({})
+  const [validationState, setValidationState] = useState<
+    Record<string, "valid" | "invalid" | "checking">
+  >({})
   const [jiraCheckLabel, setJiraCheckLabel] = useState("Not checked")
   const [followUpResult, setFollowUpResult] = useState<FollowUpResult>(EMPTY_FOLLOW_UP_RESULT)
   const [lastSuccessfulFollowUpResult, setLastSuccessfulFollowUpResult] =
@@ -32,6 +34,17 @@ function App() {
   const [meetingScriptLoading, setMeetingScriptLoading] = useState(false)
   const jiraReady = Boolean(config.jiraSiteUrl && config.jiraEmail && config.jiraApiToken)
   const llmReady = Boolean(config.llmBaseUrl && config.llmModel && config.llmApiKey)
+
+  function syncValidationState(
+    initiativeKeys: string[],
+    fallbackState: "valid" | "invalid" | "checking" = "checking",
+  ) {
+    setValidationState((current) =>
+      Object.fromEntries(
+        initiativeKeys.map((key) => [key, current[key] ?? fallbackState]),
+      ),
+    )
+  }
 
   async function handleValidateJira() {
     try {
@@ -49,6 +62,7 @@ function App() {
 
   async function handleRunFollowUp() {
     setFollowUpLoading(true)
+    syncValidationState(config.initiativeKeys)
 
     try {
       const result = await runFollowUp({
@@ -65,6 +79,17 @@ function App() {
       })
 
       setFollowUpResult(result)
+
+      if (!result.stageError) {
+        setValidationState(
+          Object.fromEntries(
+            config.initiativeKeys.map((key) => [
+              key,
+              result.invalidKeys.includes(key) ? "invalid" : "valid",
+            ]),
+          ),
+        )
+      }
 
       if (!result.stageError) {
         setLastSuccessfulFollowUpResult(result)
@@ -146,7 +171,10 @@ function App() {
           llmReady={llmReady}
           jiraCheckLabel={jiraCheckLabel}
           onInitiativeChange={(initiativeKeys) =>
-            setConfig((current) => ({ ...current, initiativeKeys }))
+            {
+              syncValidationState(initiativeKeys)
+              setConfig((current) => ({ ...current, initiativeKeys }))
+            }
           }
           onStartChange={(start) => setConfig((current) => ({ ...current, start }))}
           onEndChange={(end) => setConfig((current) => ({ ...current, end }))}

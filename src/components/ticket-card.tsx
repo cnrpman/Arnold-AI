@@ -8,6 +8,8 @@ export function TicketCard({
   issue: {
     key: string
     summary: string
+    assignee?: string
+    status?: string
     jiraUrl: string
     comments: Array<{ id: string; bodyText: string }>
   }
@@ -18,6 +20,10 @@ export function TicketCard({
         <div>
           <p className="text-sm font-semibold text-slate-900">{issue.key}</p>
           <p className="mt-1 text-sm text-slate-600">{issue.summary}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+            {issue.assignee ? <span>Owner: {issue.assignee}</span> : null}
+            {issue.status ? <span>Status: {issue.status}</span> : null}
+          </div>
         </div>
         <a href={issue.jiraUrl} target="_blank" rel="noreferrer" className="text-slate-500">
           <ExternalLink className="h-4 w-4" />
