@@ -4,6 +4,7 @@ import {
   buildSubtasksJql,
   deriveReviewBuckets,
 } from "@/lib/jira/hierarchy"
+import { fetchCommentsForIssues } from "@/lib/jira/comments"
 import { searchIssues } from "@/lib/jira/search"
 import { fetchStatusCategoryById } from "@/lib/jira/statuses"
 import { validateInitiativeKey } from "@/lib/jira/validation"
@@ -113,13 +114,21 @@ export async function runFollowUp(input: {
       statusCategoryById,
     )
 
+    const issuesNeedingComments = [...buckets.doneInWindow, ...buckets.inProgressNow]
+    const commentsByIssue = await fetchCommentsForIssues(
+      input.siteUrl,
+      input.email,
+      input.token,
+      issuesNeedingComments.map((issue) => issue.key),
+    )
+
     const decorate = (issue: any) => ({
       key: issue.key,
       summary: issue.fields.summary,
       assignee: issue.fields.assignee?.displayName ?? "Unassigned",
       status: issue.fields.status?.name ?? "Unknown",
       jiraUrl: `${input.siteUrl}/browse/${issue.key}`,
-      comments: [],
+      comments: commentsByIssue[issue.key] ?? [],
     })
 
     const doneInWindow = buckets.doneInWindow.map(decorate)
