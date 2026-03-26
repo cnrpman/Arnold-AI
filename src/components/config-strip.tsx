@@ -1,0 +1,131 @@
+import { Input } from "@/components/ui/input"
+
+import { BOARD_SCOPE } from "@/config/board-scope"
+import { formatWindowDuration } from "@/lib/time-window"
+
+import { InitiativeTokenInput } from "./initiative-token-input"
+
+type Props = {
+  initiativeKeys: string[]
+  validationState: Record<string, "valid" | "invalid" | "checking">
+  start: string
+  end: string
+  jiraSiteUrl: string
+  jiraEmail: string
+  jiraApiToken: string
+  jiraReady: boolean
+  llmBaseUrl: string
+  llmModel: string
+  llmApiKey: string
+  llmReady: boolean
+  onInitiativeChange: (tokens: string[]) => void
+  onStartChange: (value: string) => void
+  onEndChange: (value: string) => void
+  onJiraFieldChange: (field: "jiraSiteUrl" | "jiraEmail" | "jiraApiToken", value: string) => void
+  onLlmFieldChange: (field: "llmBaseUrl" | "llmModel" | "llmApiKey", value: string) => void
+}
+
+export function ConfigStrip({
+  initiativeKeys,
+  validationState,
+  start,
+  end,
+  jiraSiteUrl,
+  jiraEmail,
+  jiraApiToken,
+  jiraReady,
+  llmBaseUrl,
+  llmModel,
+  llmApiKey,
+  llmReady,
+  onInitiativeChange,
+  onStartChange,
+  onEndChange,
+  onJiraFieldChange,
+  onLlmFieldChange,
+}: Props) {
+  return (
+    <section className="grid gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-6">
+      <div>
+        <p className="text-xs uppercase tracking-[0.24em] text-slate-500">Board</p>
+        <p className="mt-2 font-medium text-slate-900">{BOARD_SCOPE.label}</p>
+      </div>
+      <div className="md:col-span-2">
+        <p className="text-xs uppercase tracking-[0.24em] text-slate-500">Initiatives</p>
+        <div className="mt-2">
+          <InitiativeTokenInput
+            value={initiativeKeys}
+            validationState={validationState}
+            onChange={onInitiativeChange}
+          />
+        </div>
+      </div>
+      <div>
+        <p className="text-xs uppercase tracking-[0.24em] text-slate-500">Window</p>
+        <label className="mt-2 block text-xs text-slate-500">Start</label>
+        <Input
+          className="mt-1 rounded-xl border-slate-200 px-3 py-2 text-sm"
+          type="datetime-local"
+          value={start.slice(0, 16)}
+          onChange={(event) => onStartChange(event.target.value)}
+        />
+        <label className="mt-3 block text-xs text-slate-500">End</label>
+        <Input
+          className="mt-1 rounded-xl border-slate-200 px-3 py-2 text-sm"
+          type="datetime-local"
+          value={end.slice(0, 16)}
+          onChange={(event) => onEndChange(event.target.value)}
+        />
+        <p className="mt-3 text-sm text-slate-700">{formatWindowDuration(start, end)}</p>
+        <p className="mt-2 text-xs text-slate-500">
+          Jira: {jiraReady ? "configured" : "missing credentials"} · LLM:{" "}
+          {llmReady ? "configured" : "missing credentials"}
+        </p>
+      </div>
+      <div>
+        <p className="text-xs uppercase tracking-[0.24em] text-slate-500">Jira</p>
+        <Input
+          className="mt-2 rounded-xl border-slate-200 px-3 py-2 text-sm"
+          placeholder="https://example.atlassian.net"
+          value={jiraSiteUrl}
+          onChange={(event) => onJiraFieldChange("jiraSiteUrl", event.target.value)}
+        />
+        <Input
+          className="mt-2 rounded-xl border-slate-200 px-3 py-2 text-sm"
+          placeholder="email@example.com"
+          value={jiraEmail}
+          onChange={(event) => onJiraFieldChange("jiraEmail", event.target.value)}
+        />
+        <Input
+          className="mt-2 rounded-xl border-slate-200 px-3 py-2 text-sm"
+          placeholder="Jira API token"
+          type="password"
+          value={jiraApiToken}
+          onChange={(event) => onJiraFieldChange("jiraApiToken", event.target.value)}
+        />
+      </div>
+      <div>
+        <p className="text-xs uppercase tracking-[0.24em] text-slate-500">LLM</p>
+        <Input
+          className="mt-2 rounded-xl border-slate-200 px-3 py-2 text-sm"
+          placeholder="https://api.example.com/v1"
+          value={llmBaseUrl}
+          onChange={(event) => onLlmFieldChange("llmBaseUrl", event.target.value)}
+        />
+        <Input
+          className="mt-2 rounded-xl border-slate-200 px-3 py-2 text-sm"
+          placeholder="gpt-4.1-mini"
+          value={llmModel}
+          onChange={(event) => onLlmFieldChange("llmModel", event.target.value)}
+        />
+        <Input
+          className="mt-2 rounded-xl border-slate-200 px-3 py-2 text-sm"
+          placeholder="LLM API key"
+          type="password"
+          value={llmApiKey}
+          onChange={(event) => onLlmFieldChange("llmApiKey", event.target.value)}
+        />
+      </div>
+    </section>
+  )
+}

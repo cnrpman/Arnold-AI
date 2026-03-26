@@ -1,16 +1,21 @@
-import React from "react"
+import { useState } from "react"
 
+import { ConfigStrip } from "@/components/config-strip"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-
-import { BOARD_SCOPE } from "@/config/board-scope"
+import { usePersistentConfig } from "@/hooks/use-persistent-config"
 
 function App() {
+  const { config, setConfig } = usePersistentConfig()
+  const [validationState] = useState<Record<string, "valid" | "invalid" | "checking">>({})
+  const jiraReady = Boolean(config.jiraSiteUrl && config.jiraEmail && config.jiraApiToken)
+  const llmReady = Boolean(config.llmBaseUrl && config.llmModel && config.llmApiKey)
+
   return (
     <main className="min-h-screen bg-[var(--app-canvas)] text-slate-900">
       <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-6 px-6 py-8">
         <header className="rounded-3xl border border-slate-200 bg-white/90 p-6 shadow-sm">
           <p className="text-sm font-medium uppercase tracking-[0.24em] text-teal-700">
-            {BOARD_SCOPE.label}
+            Sahara Board
           </p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">
             Sahara Weekly Review
@@ -19,6 +24,32 @@ function App() {
             A lightweight localhost tool for Jira follow-up and meeting prep.
           </p>
         </header>
+
+        <ConfigStrip
+          initiativeKeys={config.initiativeKeys}
+          validationState={validationState}
+          start={config.start}
+          end={config.end}
+          jiraSiteUrl={config.jiraSiteUrl}
+          jiraEmail={config.jiraEmail}
+          jiraApiToken={config.jiraApiToken}
+          jiraReady={jiraReady}
+          llmBaseUrl={config.llmBaseUrl}
+          llmModel={config.llmModel}
+          llmApiKey={config.llmApiKey}
+          llmReady={llmReady}
+          onInitiativeChange={(initiativeKeys) =>
+            setConfig((current) => ({ ...current, initiativeKeys }))
+          }
+          onStartChange={(start) => setConfig((current) => ({ ...current, start }))}
+          onEndChange={(end) => setConfig((current) => ({ ...current, end }))}
+          onJiraFieldChange={(field, value) =>
+            setConfig((current) => ({ ...current, [field]: value }))
+          }
+          onLlmFieldChange={(field, value) =>
+            setConfig((current) => ({ ...current, [field]: value }))
+          }
+        />
 
         <Tabs defaultValue="follow-up" className="flex flex-1 flex-col gap-4">
           <TabsList className="w-fit rounded-full bg-white/90 p-1 shadow-sm">
@@ -30,14 +61,14 @@ function App() {
             value="follow-up"
             className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm"
           >
-            Add the `Run Follow-up` interaction in Task 6.
+            Run Follow-up to load owner prompts and ticket details.
           </TabsContent>
 
           <TabsContent
             value="meeting-script"
             className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm"
           >
-            Add the meeting-script controls in Task 8.
+            Generate a fresh meeting script after Jira is updated.
           </TabsContent>
         </Tabs>
       </div>
