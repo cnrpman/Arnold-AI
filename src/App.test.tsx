@@ -127,7 +127,10 @@ describe("App", () => {
   })
 
   it("shows the elapsed label while a run is in flight", async () => {
-    const user = userEvent.setup()
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date("2026-03-26T09:00:00.000Z"))
+
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     const deferred = createDeferred<{
       assignees: []
       doneInWindow: []
@@ -158,7 +161,13 @@ describe("App", () => {
 
     expect(screen.getByText("Running")).toBeInTheDocument()
     expect(screen.getByText("Searching epics")).toBeInTheDocument()
-    expect(screen.getByText(/elapsed$/)).toBeInTheDocument()
+    expect(screen.getByText("1s elapsed")).toBeInTheDocument()
+
+    await act(async () => {
+      vi.advanceTimersByTime(1000)
+    })
+
+    expect(screen.getByText("2s elapsed")).toBeInTheDocument()
 
     await act(async () => {
       deferred.resolve({
@@ -193,6 +202,36 @@ describe("App", () => {
         invalidKeys: [],
         stageError: "Jira request failed (500)",
       }
+    })
+
+    render(<App />)
+
+    await act(async () => {
+      await user.click(screen.getByRole("button", { name: "Run Follow-up" }))
+    })
+
+    await waitFor(() => {
+      expect(screen.getByText("Failed")).toBeInTheDocument()
+    })
+    expect(screen.getByText("Searching epics")).toBeInTheDocument()
+    expect(screen.getByText("Jira request failed (500)", { selector: "p" })).toBeInTheDocument()
+  })
+
+  it("preserves the last visible stage and error text when a run throws", async () => {
+    const user = userEvent.setup()
+
+    runFollowUpMock.mockImplementation(async (input: {
+      onProgress?: (status: unknown) => void
+    }) => {
+      input.onProgress?.({
+        state: "running",
+        stage: "searchingEpics",
+        startedAt: Date.now(),
+        finishedAt: null,
+        errorMessage: null,
+      })
+
+      throw new Error("Jira request failed (500)")
     })
 
     render(<App />)
