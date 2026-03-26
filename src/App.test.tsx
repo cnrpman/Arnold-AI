@@ -1,0 +1,17 @@
+import React from "react"
+
+import { render, screen } from "@testing-library/react"
+
+import App from "./App"
+
+describe("App", () => {
+  it("renders the weekly review shell", () => {
+    render(<App />)
+
+    expect(screen.getByText("Sahara Weekly Review")).toBeInTheDocument()
+    expect(screen.getByRole("tab", { name: "Follow-up" })).toBeInTheDocument()
+    expect(
+      screen.getByRole("tab", { name: "Meeting Script" }),
+    ).toBeInTheDocument()
+  })
+})
