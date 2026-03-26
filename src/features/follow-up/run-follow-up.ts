@@ -8,16 +8,25 @@ import { fetchCommentsForIssues } from "@/lib/jira/comments"
 import { searchIssues } from "@/lib/jira/search"
 import { fetchStatusCategoryById } from "@/lib/jira/statuses"
 import { validateInitiativeKey } from "@/lib/jira/validation"
+import { buildChatCompletionBody, requestChatCompletion } from "@/lib/llm/client"
+import { buildAssigneePromptRequest } from "@/lib/llm/prompts"
 
-function groupByAssignee(
-  issues: Array<{
-    key: string
-    summary: string
-    assignee: string
-    status: string
-    comments: Array<{ id: string; bodyText: string }>
-  }>,
-) {
+type DecoratedIssue = {
+  key: string
+  summary: string
+  assignee: string
+  status: string
+  jiraUrl: string
+  comments: Array<{ id: string; bodyText: string }>
+}
+
+type AssigneeGroup = {
+  name: string
+  tickets: DecoratedIssue[]
+  prompt: string
+}
+
+function groupByAssignee(issues: DecoratedIssue[]): AssigneeGroup[] {
   return Object.entries(
     issues.reduce<Record<string, typeof issues>>((acc, issue) => {
       const key = issue.assignee || "Unassigned"
@@ -32,6 +41,42 @@ function groupByAssignee(
       .map((ticket) => `- ${ticket.key}: ${ticket.summary} [${ticket.status}]`)
       .join("\n")}`,
   }))
+}
+
+async function rewriteAssigneePrompt(
+  assignee: AssigneeGroup,
+  llm: {
+    baseUrl: string
+    apiKey: string
+    model: string
+  },
+) {
+  if (!llm.baseUrl || !llm.apiKey || !llm.model) {
+    return assignee.prompt
+  }
+
+  try {
+    const response = await requestChatCompletion(
+      llm.baseUrl,
+      llm.apiKey,
+      buildChatCompletionBody({
+        model: llm.model,
+        ...buildAssigneePromptRequest(
+          assignee.name,
+          assignee.tickets.map((ticket) => ({
+            key: ticket.key,
+            summary: ticket.summary,
+            status: ticket.status,
+          })),
+        ),
+      }),
+    )
+
+    const prompt = response.choices?.[0]?.message?.content?.trim()
+    return prompt || assignee.prompt
+  } catch {
+    return assignee.prompt
+  }
 }
 
 export async function runFollowUp(input: {
@@ -133,9 +178,19 @@ export async function runFollowUp(input: {
 
     const doneInWindow = buckets.doneInWindow.map(decorate)
     const inProgressNow = buckets.inProgressNow.map(decorate)
+    const assignees = await Promise.all(
+      groupByAssignee([...doneInWindow, ...inProgressNow]).map(async (assignee) => ({
+        ...assignee,
+        prompt: await rewriteAssigneePrompt(assignee, {
+          baseUrl: input.llmBaseUrl,
+          apiKey: input.llmApiKey,
+          model: input.llmModel,
+        }),
+      })),
+    )
 
     return {
-      assignees: groupByAssignee([...doneInWindow, ...inProgressNow]),
+      assignees,
       doneInWindow,
       inProgressNow,
       invalidKeys,

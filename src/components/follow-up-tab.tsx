@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button"
 
+import { AssigneePromptCard } from "./assignee-prompt-card"
 import { ErrorBanner } from "./error-banner"
 import { TicketCard } from "./ticket-card"
 
@@ -35,15 +36,7 @@ export function FollowUpTab({
         <h2 className="text-xl font-semibold">Ask by assignee</h2>
         <div className="mt-3 space-y-3">
           {result.assignees.map((assignee) => (
-            <article
-              key={assignee.name}
-              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
-            >
-              <p className="font-medium text-slate-900">{assignee.name}</p>
-              <pre className="mt-2 whitespace-pre-wrap text-sm text-slate-700">
-                {assignee.prompt}
-              </pre>
-            </article>
+            <AssigneePromptCard key={assignee.name} name={assignee.name} prompt={assignee.prompt} />
           ))}
         </div>
       </section>
