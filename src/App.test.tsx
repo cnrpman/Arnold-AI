@@ -1,11 +1,58 @@
 import React from "react"
 
-import { render, screen } from "@testing-library/react"
+import { act, render, screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { vi } from "vitest"
+
+const { runFollowUpMock } = vi.hoisted(() => ({
+  runFollowUpMock: vi.fn(),
+}))
+
+vi.mock("@/features/follow-up/run-follow-up", () => ({
+  runFollowUp: runFollowUpMock,
+}))
 
 import App from "./App"
 
+const STORED_CONFIG = {
+  jiraSiteUrl: "https://example.atlassian.net",
+  jiraEmail: "jun@example.com",
+  jiraApiToken: "jira-api-token",
+  initiativeKeys: ["INIT-1"],
+  start: "2026-03-19T17:00:00+08:00",
+  end: "2026-03-26T17:00:00+08:00",
+  llmBaseUrl: "",
+  llmModel: "",
+  llmApiKey: "",
+  scriptLength: "normal",
+  scriptTone: "plain",
+} as const
+
+function createDeferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((res) => {
+    resolve = res
+  })
+
+  return { promise, resolve }
+}
+
 describe("App", () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    window.localStorage.setItem("sahara-weekly-review/config", JSON.stringify(STORED_CONFIG))
+    runFollowUpMock.mockReset()
+  })
+
   it("renders the weekly review shell", () => {
+    runFollowUpMock.mockResolvedValue({
+      assignees: [],
+      doneInWindow: [],
+      inProgressNow: [],
+      invalidKeys: [],
+      stageError: null,
+    })
+
     render(<App />)
 
     expect(screen.getByText("Sahara Weekly Review")).toBeInTheDocument()
@@ -18,5 +65,60 @@ describe("App", () => {
     expect(screen.getByPlaceholderText("Atlassian account email")).toBeInTheDocument()
     expect(screen.getByPlaceholderText("Jira API token")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Validate Jira" })).toBeInTheDocument()
+  })
+
+  it("updates the follow-up status strip while a run is in flight and after success", async () => {
+    const user = userEvent.setup()
+    const deferred = createDeferred<{
+      assignees: []
+      doneInWindow: []
+      inProgressNow: []
+      invalidKeys: []
+      stageError: null
+    }>()
+
+    runFollowUpMock.mockImplementation(async (input: { onProgress?: (status: unknown) => void }) => {
+      input.onProgress?.({
+        state: "running",
+        stage: "validatingInitiatives",
+        startedAt: 1_000,
+        finishedAt: null,
+        errorMessage: null,
+      })
+      input.onProgress?.({
+        state: "running",
+        stage: "loadingStatuses",
+        startedAt: 1_000,
+        finishedAt: null,
+        errorMessage: null,
+      })
+
+      return deferred.promise
+    })
+
+    render(<App />)
+
+    await act(async () => {
+      await user.click(screen.getByRole("button", { name: "Run Follow-up" }))
+    })
+
+    expect(screen.getByText("Running")).toBeInTheDocument()
+    expect(screen.getByText("Loading statuses")).toBeInTheDocument()
+
+    await act(async () => {
+      deferred.resolve({
+        assignees: [],
+        doneInWindow: [],
+        inProgressNow: [],
+        invalidKeys: [],
+        stageError: null,
+      })
+      await deferred.promise
+    })
+
+    await waitFor(() => {
+      expect(screen.getByText("Success")).toBeInTheDocument()
+    })
+    expect(screen.getByText("Done")).toBeInTheDocument()
   })
 })

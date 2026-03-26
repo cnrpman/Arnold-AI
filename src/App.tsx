@@ -1,11 +1,15 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 import { ConfigStrip } from "@/components/config-strip"
 import { FollowUpTab } from "@/components/follow-up-tab"
 import { MeetingScriptTab } from "@/components/meeting-script-tab"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { BOARD_SCOPE } from "@/config/board-scope"
-import { createIdleFollowUpRunStatus } from "@/features/follow-up/progress"
+import {
+  createIdleFollowUpRunStatus,
+  createRunningFollowUpRunStatus,
+  type FollowUpRunStatus,
+} from "@/features/follow-up/progress"
 import { runFollowUp } from "@/features/follow-up/run-follow-up"
 import { runMeetingScript } from "@/features/meeting-script/run-meeting-script"
 import { usePersistentConfig } from "@/hooks/use-persistent-config"
@@ -21,6 +25,16 @@ const EMPTY_FOLLOW_UP_RESULT: FollowUpResult = {
   stageError: null,
 }
 
+function formatElapsed(startedAt: number | null, finishedAt: number | null) {
+  if (startedAt === null) {
+    return undefined
+  }
+
+  const end = finishedAt ?? Date.now()
+  const seconds = Math.max(Math.round((end - startedAt) / 1000), 0)
+  return `${seconds}s`
+}
+
 function App() {
   const { config, setConfig } = usePersistentConfig()
   const [validationState, setValidationState] = useState<
@@ -34,10 +48,26 @@ function App() {
   const [meetingScript, setMeetingScript] = useState("")
   const [followUpLoading, setFollowUpLoading] = useState(false)
   const [meetingScriptLoading, setMeetingScriptLoading] = useState(false)
+  const [followUpRunStatus, setFollowUpRunStatus] = useState<FollowUpRunStatus>(
+    createIdleFollowUpRunStatus(),
+  )
+  const [followUpNow, setFollowUpNow] = useState(() => Date.now())
   const jiraConfigured = Boolean(
     config.jiraSiteUrl && config.jiraEmail && config.jiraApiToken,
   )
   const llmReady = Boolean(config.llmBaseUrl && config.llmModel && config.llmApiKey)
+
+  useEffect(() => {
+    if (followUpRunStatus.state !== "running") {
+      return
+    }
+
+    const timer = window.setInterval(() => {
+      setFollowUpNow(Date.now())
+    }, 1000)
+
+    return () => window.clearInterval(timer)
+  }, [followUpRunStatus.state])
 
   function syncValidationState(
     initiativeKeys: string[],
@@ -87,6 +117,9 @@ function App() {
   async function handleRunFollowUp() {
     setFollowUpLoading(true)
     syncValidationState(config.initiativeKeys)
+    const startedAt = Date.now()
+    setFollowUpNow(startedAt)
+    setFollowUpRunStatus(createRunningFollowUpRunStatus("validatingInitiatives", startedAt))
 
     try {
       const result = await runFollowUp({
@@ -100,36 +133,74 @@ function App() {
         llmBaseUrl: config.llmBaseUrl,
         llmApiKey: config.llmApiKey,
         llmModel: config.llmModel,
+        onProgress: (status) => {
+          setFollowUpNow(Date.now())
+          setFollowUpRunStatus(status)
+        },
       })
 
       setFollowUpResult(result)
 
-      if (!result.stageError) {
-        setValidationState(
-          Object.fromEntries(
-            config.initiativeKeys.map((key) => [
-              key,
-              result.invalidKeys.includes(key) ? "invalid" : "valid",
-            ]),
-          ),
+      if (result.stageError) {
+        setFollowUpRunStatus((current) =>
+          current.state === "failed"
+            ? current
+            : {
+                state: "failed",
+                stage: current.stage,
+                startedAt: current.startedAt ?? startedAt,
+                finishedAt: Date.now(),
+                errorMessage: result.stageError,
+              },
         )
-        setJiraConnected(true)
-        setJiraCheckLabel("Follow-up loaded")
-        setLastSuccessfulFollowUpResult(result)
+        return result
       }
+
+      setFollowUpRunStatus((current) =>
+        current.state === "success"
+          ? current
+          : {
+              state: "success",
+              stage: "done",
+              startedAt: current.startedAt ?? startedAt,
+              finishedAt: Date.now(),
+              errorMessage: null,
+            },
+      )
+
+      setValidationState(
+        Object.fromEntries(
+          config.initiativeKeys.map((key) => [
+            key,
+            result.invalidKeys.includes(key) ? "invalid" : "valid",
+          ]),
+        ),
+      )
+      setJiraConnected(true)
+      setJiraCheckLabel("Follow-up loaded")
+      setLastSuccessfulFollowUpResult(result)
 
       return result
     } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Failed to run follow-up"
       const fallback = {
         assignees: [],
         doneInWindow: [],
         inProgressNow: [],
         invalidKeys: [],
-        stageError: error instanceof Error ? error.message : "Failed to run follow-up",
+        stageError: message,
       }
 
       setJiraConnected(false)
       setFollowUpResult(fallback)
+      setFollowUpRunStatus((current) => ({
+        state: "failed",
+        stage: current.stage,
+        startedAt: current.startedAt ?? startedAt,
+        finishedAt: Date.now(),
+        errorMessage: message,
+      }))
       return fallback
     } finally {
       setFollowUpLoading(false)
@@ -232,7 +303,11 @@ function App() {
             <FollowUpTab
               result={followUpResult}
               loading={followUpLoading}
-              runStatus={createIdleFollowUpRunStatus()}
+              runStatus={followUpRunStatus}
+              elapsedLabel={formatElapsed(
+                followUpRunStatus.startedAt,
+                followUpRunStatus.finishedAt ?? followUpNow,
+              )}
               onRun={() => {
                 void handleRunFollowUp()
               }}
