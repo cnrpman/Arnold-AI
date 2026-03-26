@@ -1,4 +1,5 @@
 import { useState, type ClipboardEvent } from "react"
+import { X } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
@@ -31,6 +32,10 @@ export function InitiativeTokenInput({ value, validationState, onChange }: Props
     flushDraft(pasted)
   }
 
+  function removeToken(token: string) {
+    onChange(value.filter((currentToken) => currentToken !== token))
+  }
+
   return (
     <div className="rounded-2xl border border-slate-200 bg-white px-3 py-3">
       <div className="mb-2 flex flex-wrap gap-2">
@@ -47,6 +52,14 @@ export function InitiativeTokenInput({ value, validationState, onChange }: Props
             }
           >
             {token}
+            <button
+              type="button"
+              className="rounded-full p-0.5 text-current/70 transition hover:bg-black/5 hover:text-current"
+              aria-label={`Remove ${token}`}
+              onClick={() => removeToken(token)}
+            >
+              <X className="size-3" />
+            </button>
           </Badge>
         ))}
       </div>
@@ -58,6 +71,9 @@ export function InitiativeTokenInput({ value, validationState, onChange }: Props
           if ([" ", "Enter", ","].includes(event.key) && draft.trim()) {
             event.preventDefault()
             flushDraft(draft)
+          } else if (event.key === "Backspace" && !draft && value.length > 0) {
+            event.preventDefault()
+            onChange(value.slice(0, -1))
           }
         }}
         onPaste={handlePaste}

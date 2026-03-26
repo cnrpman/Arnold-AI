@@ -6,9 +6,9 @@ import { ConfigStrip } from "./config-strip"
 import { InitiativeTokenInput } from "./initiative-token-input"
 
 describe("InitiativeTokenInput", () => {
-  it("converts pasted keys into tags and shows validation states", async () => {
+  function renderTokenInput(initialValue = ["ABC-1"]) {
     function Wrapper() {
-      const [value, setValue] = useState(["ABC-1"])
+      const [value, setValue] = useState(initialValue)
 
       return (
         <InitiativeTokenInput
@@ -23,6 +23,10 @@ describe("InitiativeTokenInput", () => {
     }
 
     render(<Wrapper />)
+  }
+
+  it("converts pasted keys into tags and shows validation states", async () => {
+    renderTokenInput()
 
     const input = screen.getByPlaceholderText("ABC-123 XYZ-456")
     fireEvent.paste(input, {
@@ -33,6 +37,26 @@ describe("InitiativeTokenInput", () => {
 
     expect(screen.getByText("ABC-1")).toBeInTheDocument()
     expect(screen.getByText("DEF-2")).toBeInTheDocument()
+  })
+
+  it("lets users remove tokens from the persisted set", () => {
+    renderTokenInput(["ABC-1", "DEF-2"])
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove ABC-1" }))
+
+    expect(screen.queryByText("ABC-1")).not.toBeInTheDocument()
+    expect(screen.getByText("DEF-2")).toBeInTheDocument()
+  })
+
+  it("removes the last token when backspace is pressed on an empty draft", () => {
+    renderTokenInput(["ABC-1", "DEF-2"])
+
+    fireEvent.keyDown(screen.getByPlaceholderText("ABC-123 XYZ-456"), {
+      key: "Backspace",
+    })
+
+    expect(screen.getByText("ABC-1")).toBeInTheDocument()
+    expect(screen.queryByText("DEF-2")).not.toBeInTheDocument()
   })
 })
 

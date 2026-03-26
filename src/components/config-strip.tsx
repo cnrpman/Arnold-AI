@@ -89,14 +89,26 @@ export function ConfigStrip({
           className="mt-1 rounded-xl border-slate-200 px-3 py-2 text-sm"
           type="datetime-local"
           value={toLocalDateTime(start)}
-          onChange={(event) => onStartChange(toStoredIso(event.target.value))}
+          onChange={(event) => {
+            const nextValue = toStoredIso(event.target.value)
+
+            if (nextValue) {
+              onStartChange(nextValue)
+            }
+          }}
         />
         <label className="mt-3 block text-xs text-slate-500">End</label>
         <Input
           className="mt-1 rounded-xl border-slate-200 px-3 py-2 text-sm"
           type="datetime-local"
           value={toLocalDateTime(end)}
-          onChange={(event) => onEndChange(toStoredIso(event.target.value))}
+          onChange={(event) => {
+            const nextValue = toStoredIso(event.target.value)
+
+            if (nextValue) {
+              onEndChange(nextValue)
+            }
+          }}
         />
         <p className="mt-3 text-sm text-slate-700">{formatWindowDuration(start, end)}</p>
         <p className="mt-2 text-xs text-slate-500">

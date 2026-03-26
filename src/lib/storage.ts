@@ -1,3 +1,9 @@
+import dayjs from "dayjs"
+import utc from "dayjs/plugin/utc"
+import timezone from "dayjs/plugin/timezone"
+
+import { getDefaultWindow } from "@/lib/time-window"
+
 export type StoredConfig = {
   jiraSiteUrl: string
   jiraEmail: string
@@ -13,28 +19,61 @@ export type StoredConfig = {
 }
 
 const STORAGE_KEY = "sahara-weekly-review/config"
+const ZONE = "Asia/Shanghai"
+const OFFSET_PATTERN = /(?:Z|[+-]\d{2}:\d{2})$/i
+const LOCAL_DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/
 
-function isStoredConfig(value: unknown): value is StoredConfig {
-  if (!value || typeof value !== "object") {
-    return false
+dayjs.extend(utc)
+dayjs.extend(timezone)
+
+function normalizeWindowValue(value: unknown, fallback: string) {
+  if (typeof value !== "string" || !value.trim()) {
+    return fallback
+  }
+
+  const trimmed = value.trim()
+  const parsed = OFFSET_PATTERN.test(trimmed)
+    ? dayjs(trimmed)
+    : LOCAL_DATE_TIME_PATTERN.test(trimmed)
+      ? dayjs.tz(trimmed, ZONE)
+      : null
+
+  return parsed?.isValid() ? parsed.format() : fallback
+}
+
+function sanitizeStoredConfig(value: unknown): StoredConfig | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return null
   }
 
   const config = value as Record<string, unknown>
+  const fallbackWindow = getDefaultWindow()
 
-  return (
-    typeof config.jiraSiteUrl === "string" &&
-    typeof config.jiraEmail === "string" &&
-    typeof config.jiraApiToken === "string" &&
-    Array.isArray(config.initiativeKeys) &&
-    config.initiativeKeys.every((token) => typeof token === "string") &&
-    typeof config.start === "string" &&
-    typeof config.end === "string" &&
-    typeof config.llmBaseUrl === "string" &&
-    typeof config.llmModel === "string" &&
-    typeof config.llmApiKey === "string" &&
-    ["short", "normal", "detailed"].includes(String(config.scriptLength)) &&
-    ["plain", "slightly-polished"].includes(String(config.scriptTone))
-  )
+  return {
+    jiraSiteUrl: typeof config.jiraSiteUrl === "string" ? config.jiraSiteUrl : "",
+    jiraEmail: typeof config.jiraEmail === "string" ? config.jiraEmail : "",
+    jiraApiToken: typeof config.jiraApiToken === "string" ? config.jiraApiToken : "",
+    initiativeKeys:
+      Array.isArray(config.initiativeKeys) &&
+      config.initiativeKeys.every((token) => typeof token === "string")
+        ? config.initiativeKeys
+        : [],
+    start: normalizeWindowValue(config.start, fallbackWindow.start),
+    end: normalizeWindowValue(config.end, fallbackWindow.end),
+    llmBaseUrl: typeof config.llmBaseUrl === "string" ? config.llmBaseUrl : "",
+    llmModel: typeof config.llmModel === "string" ? config.llmModel : "",
+    llmApiKey: typeof config.llmApiKey === "string" ? config.llmApiKey : "",
+    scriptLength:
+      config.scriptLength === "short" ||
+      config.scriptLength === "normal" ||
+      config.scriptLength === "detailed"
+        ? config.scriptLength
+        : "normal",
+    scriptTone:
+      config.scriptTone === "plain" || config.scriptTone === "slightly-polished"
+        ? config.scriptTone
+        : "plain",
+  }
 }
 
 export function loadStoredConfig(): StoredConfig | null {
@@ -47,7 +86,7 @@ export function loadStoredConfig(): StoredConfig | null {
   try {
     const parsed = JSON.parse(raw) as unknown
 
-    return isStoredConfig(parsed) ? parsed : null
+    return sanitizeStoredConfig(parsed)
   } catch {
     return null
   }

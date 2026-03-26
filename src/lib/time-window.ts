@@ -21,6 +21,11 @@ export function getDefaultWindow(now: Dayjs = dayjs().tz(ZONE)) {
 export function formatWindowDuration(startIso: string, endIso: string) {
   const start = dayjs(startIso)
   const end = dayjs(endIso)
+
+  if (!start.isValid() || !end.isValid()) {
+    return "--"
+  }
+
   const hours = Math.max(end.diff(start, "hour"), 0)
   const days = Math.floor(hours / 24)
 

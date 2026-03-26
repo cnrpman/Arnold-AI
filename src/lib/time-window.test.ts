@@ -26,4 +26,8 @@ describe("formatWindowDuration", () => {
       ),
     ).toBe("7d 0h")
   })
+
+  it("returns a placeholder when either date is invalid", () => {
+    expect(formatWindowDuration("", "2026-03-26T17:00:00+08:00")).toBe("--")
+  })
 })
