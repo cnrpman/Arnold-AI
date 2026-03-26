@@ -1,86 +1,31 @@
-import React from "react"
+import { Collapsible as CollapsiblePrimitive } from "radix-ui"
 
-type CollapsibleContextValue = {
-  open: boolean
-  setOpen: (value: boolean) => void
-}
-
-const CollapsibleContext = React.createContext<CollapsibleContextValue | undefined>(undefined)
-
-function useCollapsibleContext() {
-  const context = React.useContext(CollapsibleContext)
-
-  if (!context) {
-    throw new Error("Collapsible components must be used within <Collapsible>")
-  }
-
-  return context
-}
-
-export function Collapsible({
-  defaultOpen = false,
-  open: controlledOpen,
-  onOpenChange,
-  children,
+function Collapsible({
   ...props
-}: React.HTMLAttributes<HTMLDivElement> & {
-  defaultOpen?: boolean
-  open?: boolean
-  onOpenChange?: (open: boolean) => void
-}) {
-  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen)
-  const open = controlledOpen ?? uncontrolledOpen
-
-  const setOpen = (nextOpen: boolean) => {
-    if (controlledOpen === undefined) {
-      setUncontrolledOpen(nextOpen)
-    }
-
-    onOpenChange?.(nextOpen)
-  }
-
-  return (
-    <CollapsibleContext.Provider value={{ open, setOpen }}>
-      <div {...props}>{children}</div>
-    </CollapsibleContext.Provider>
-  )
+}: React.ComponentProps<typeof CollapsiblePrimitive.Root>) {
+  return <CollapsiblePrimitive.Root data-slot="collapsible" {...props} />
 }
 
-export function CollapsibleTrigger({
-  className,
-  onClick,
+function CollapsibleTrigger({
   ...props
-}: React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  const { open, setOpen } = useCollapsibleContext()
-
+}: React.ComponentProps<typeof CollapsiblePrimitive.CollapsibleTrigger>) {
   return (
-    <button
-      type="button"
-      aria-expanded={open}
-      className={className}
-      onClick={(event) => {
-        setOpen(!open)
-        onClick?.(event)
-      }}
+    <CollapsiblePrimitive.CollapsibleTrigger
+      data-slot="collapsible-trigger"
       {...props}
     />
   )
 }
 
-export function CollapsibleContent({
-  className,
-  children,
+function CollapsibleContent({
   ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
-  const { open } = useCollapsibleContext()
-
-  if (!open) {
-    return null
-  }
-
+}: React.ComponentProps<typeof CollapsiblePrimitive.CollapsibleContent>) {
   return (
-    <div className={className} {...props}>
-      {children}
-    </div>
+    <CollapsiblePrimitive.CollapsibleContent
+      data-slot="collapsible-content"
+      {...props}
+    />
   )
 }
+
+export { Collapsible, CollapsibleTrigger, CollapsibleContent }
