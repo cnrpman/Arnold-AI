@@ -1,9 +1,26 @@
+import dayjs from "dayjs"
+import utc from "dayjs/plugin/utc"
+import timezone from "dayjs/plugin/timezone"
+
 import { Input } from "@/components/ui/input"
 
 import { BOARD_SCOPE } from "@/config/board-scope"
 import { formatWindowDuration } from "@/lib/time-window"
 
 import { InitiativeTokenInput } from "./initiative-token-input"
+
+const TIMEZONE = BOARD_SCOPE.timezone
+
+dayjs.extend(utc)
+dayjs.extend(timezone)
+
+function toLocalDateTime(value: string) {
+  return value ? dayjs(value).tz(TIMEZONE).format("YYYY-MM-DDTHH:mm") : ""
+}
+
+function toStoredIso(value: string) {
+  return value ? dayjs.tz(value, TIMEZONE).format() : ""
+}
 
 type Props = {
   initiativeKeys: string[]
@@ -66,15 +83,15 @@ export function ConfigStrip({
         <Input
           className="mt-1 rounded-xl border-slate-200 px-3 py-2 text-sm"
           type="datetime-local"
-          value={start.slice(0, 16)}
-          onChange={(event) => onStartChange(event.target.value)}
+          value={toLocalDateTime(start)}
+          onChange={(event) => onStartChange(toStoredIso(event.target.value))}
         />
         <label className="mt-3 block text-xs text-slate-500">End</label>
         <Input
           className="mt-1 rounded-xl border-slate-200 px-3 py-2 text-sm"
           type="datetime-local"
-          value={end.slice(0, 16)}
-          onChange={(event) => onEndChange(event.target.value)}
+          value={toLocalDateTime(end)}
+          onChange={(event) => onEndChange(toStoredIso(event.target.value))}
         />
         <p className="mt-3 text-sm text-slate-700">{formatWindowDuration(start, end)}</p>
         <p className="mt-2 text-xs text-slate-500">
