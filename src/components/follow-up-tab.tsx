@@ -1,12 +1,16 @@
 import { Button } from "@/components/ui/button"
+import { type FollowUpRunStatus } from "@/features/follow-up/progress"
 
 import { AssigneePromptCard } from "./assignee-prompt-card"
 import { ErrorBanner } from "./error-banner"
+import { FollowUpRunStatusStrip } from "./follow-up-run-status"
 import { TicketCard } from "./ticket-card"
 
 export function FollowUpTab({
   result,
   loading,
+  runStatus,
+  elapsedLabel,
   onRun,
 }: {
   result: {
@@ -17,6 +21,8 @@ export function FollowUpTab({
     stageError: string | null
   }
   loading?: boolean
+  runStatus: FollowUpRunStatus
+  elapsedLabel?: string
   onRun?: () => Promise<void> | void
 }) {
   return (
@@ -27,6 +33,7 @@ export function FollowUpTab({
           {loading ? "Running..." : "Run Follow-up"}
         </Button>
       </div>
+      <FollowUpRunStatusStrip runStatus={runStatus} elapsedLabel={elapsedLabel} />
       {result.stageError ? <ErrorBanner message={result.stageError} /> : null}
       {result.invalidKeys?.length ? (
         <ErrorBanner message={`Ignored invalid initiatives: ${result.invalidKeys.join(", ")}`} />
