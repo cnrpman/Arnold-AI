@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
 import { useState } from "react"
 import { vi } from "vitest"
 
@@ -135,7 +135,7 @@ describe("ConfigStrip", () => {
     expect(screen.getByRole("button", { name: "Validate Jira" })).toBeInTheDocument()
   })
 
-  it("shows a top summary row and keeps jira validation inside the jira panel", () => {
+  it("shows a compact toolbar-style summary instead of the old window summary card", () => {
     render(
       <ConfigStrip
         initiativeKeys={["DEFI-1073"]}
@@ -161,10 +161,49 @@ describe("ConfigStrip", () => {
       />,
     )
 
-    expect(screen.getByText("Window summary")).toBeInTheDocument()
+    expect(screen.queryByText("Window summary")).not.toBeInTheDocument()
+    expect(screen.getByText("Mar 19, 17:00 -> Mar 26, 17:00")).toBeInTheDocument()
+    expect(screen.getByText("7d 0h")).toBeInTheDocument()
     expect(screen.getByText("Jira validated")).toBeInTheDocument()
     expect(screen.getByText("LLM missing credentials")).toBeInTheDocument()
     expect(screen.getByText("Connected as Junyi Du")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Validate Jira" })).toBeInTheDocument()
+  })
+
+  it("keeps initiatives and jira in the primary column while window and llm stay in the utility column", () => {
+    render(
+      <ConfigStrip
+        initiativeKeys={["DEFI-1073"]}
+        validationState={{ "DEFI-1073": "valid" }}
+        start="2026-03-19T17:00:00+08:00"
+        end="2026-03-26T17:00:00+08:00"
+        jiraSiteUrl="https://example.atlassian.net"
+        jiraEmail="jun@example.com"
+        jiraApiToken="jira-api-token"
+        jiraConfigured
+        jiraConnected
+        llmBaseUrl="https://api.example.com/v1"
+        llmModel="gpt-4.1-mini"
+        llmApiKey="llm-api-key"
+        llmReady
+        jiraCheckLabel="Connected as Junyi Du"
+        onInitiativeChange={() => undefined}
+        onStartChange={() => undefined}
+        onEndChange={() => undefined}
+        onValidateJira={() => undefined}
+        onJiraFieldChange={() => undefined}
+        onLlmFieldChange={() => undefined}
+      />,
+    )
+
+    const primaryColumn = screen.getByTestId("config-column-primary")
+    const utilityColumn = screen.getByTestId("config-column-utility")
+
+    expect(
+      within(primaryColumn).getByTestId("config-section-initiatives"),
+    ).toBeInTheDocument()
+    expect(within(primaryColumn).getByTestId("config-section-jira")).toBeInTheDocument()
+    expect(within(utilityColumn).getByTestId("config-section-window")).toBeInTheDocument()
+    expect(within(utilityColumn).getByTestId("config-section-llm")).toBeInTheDocument()
   })
 })

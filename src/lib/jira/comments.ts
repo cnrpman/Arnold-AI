@@ -13,13 +13,13 @@ export function adfToPlainText(node: any): string {
 export async function fetchCommentsForIssues(auth: JiraApiAuth, issueKeys: string[]) {
   const entries = await Promise.all(
     issueKeys.map(async (issueKey) => {
-      const comments: Array<{ id: string; bodyText: string }> = []
+      const comments: Array<{ id: string; bodyText: string; createdAt?: string }> = []
       let startAt = 0
       let total = 1
 
       while (startAt < total) {
         const page = await jiraFetchJson<{
-          comments: Array<{ id: string; body: any }>
+          comments: Array<{ id: string; body: any; created?: string }>
           startAt: number
           maxResults: number
           total: number
@@ -34,6 +34,7 @@ export async function fetchCommentsForIssues(auth: JiraApiAuth, issueKeys: strin
           ...page.comments.map((comment) => ({
             id: comment.id,
             bodyText: adfToPlainText(comment.body),
+            createdAt: comment.created,
           })),
         )
 

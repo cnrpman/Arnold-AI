@@ -11,13 +11,14 @@ export type FollowUpIssue = {
   issueType: string
   assignee: string
   status: string
+  updatedAt?: string
   statusChange?: {
     fromStatus: string
     toStatus: string
     changedAt: string
   }
   jiraUrl: string
-  comments: Array<{ id: string; bodyText: string }>
+  comments: Array<{ id: string; bodyText: string; createdAt?: string }>
   hierarchyPath: FollowUpHierarchyNode[]
   displaySource?: "changed" | "inProgress" | "both"
 }
@@ -72,6 +73,7 @@ function mergeIssueRecord(existing: FollowUpIssue, incoming: FollowUpIssue) {
       preferred.hierarchyPath.length >= fallback.hierarchyPath.length
         ? preferred.hierarchyPath
         : fallback.hierarchyPath,
+    updatedAt: preferred.updatedAt ?? fallback.updatedAt,
     statusChange: preferred.statusChange ?? fallback.statusChange,
   }
 }

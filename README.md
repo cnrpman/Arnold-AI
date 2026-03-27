@@ -1,4 +1,4 @@
-# Sahara Weekly Review
+# Arnold AI
 
 Local Jira weekly-review tool for one board scope.
 

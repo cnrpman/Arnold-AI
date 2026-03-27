@@ -255,7 +255,7 @@ function App() {
             {BOARD_SCOPE.label}
           </p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">
-            Sahara Weekly Review
+            Arnold AI
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-600">
             A lightweight localhost tool for Jira follow-up and meeting prep.

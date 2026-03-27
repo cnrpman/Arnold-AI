@@ -31,6 +31,8 @@ export function FollowUpTab({
   onRun?: () => Promise<void> | void
 }) {
   const workItems = mergeIssuesForDisplay(result.changedInWindow, result.inProgressNow)
+  const assigneeCount = result.assignees.length
+  const workItemCount = workItems.length
   const isEmpty =
     !result.stageError &&
     result.assignees.length === 0 &&
@@ -40,8 +42,17 @@ export function FollowUpTab({
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Follow-up</h1>
-        <Button onClick={() => void onRun?.()} disabled={loading}>
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-[#172b4d]">Follow-up</h1>
+          <p className="mt-1 text-sm text-[#5e6c84]">
+            Review the assignee prompts first, then walk the tree in board order.
+          </p>
+        </div>
+        <Button
+          className="bg-[#0c66e4] text-white hover:bg-[#0055cc]"
+          onClick={() => void onRun?.()}
+          disabled={loading}
+        >
           {loading ? "Running..." : "Run Follow-up"}
         </Button>
       </div>
@@ -57,12 +68,19 @@ export function FollowUpTab({
         </div>
       ) : null}
 
-      <section className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-          Follow-up lane
-        </p>
-        <h2 className="mt-2 text-xl font-semibold">Ask by assignee</h2>
-        <div className="mt-3 space-y-4">
+      <section className="overflow-hidden rounded-[16px] border border-[#dfe1e6] bg-[#f7f8f9]">
+        <div className="flex items-center justify-between gap-3 border-b border-[#ebecf0] px-4 py-3">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6b778c]">
+              Follow-up lane
+            </p>
+            <h2 className="mt-1 text-xl font-semibold text-[#172b4d]">Ask by assignee</h2>
+          </div>
+          <span className="inline-flex items-center rounded-full border border-[#dfe1e6] bg-white px-2.5 py-1 text-xs font-medium text-[#42526e]">
+            {assigneeCount} assignee{assigneeCount === 1 ? "" : "s"}
+          </span>
+        </div>
+        <div className="space-y-4 p-4">
           {result.assignees.map((assignee) => (
             <AssigneePromptCard
               key={assignee.name}
@@ -74,12 +92,19 @@ export function FollowUpTab({
         </div>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-          Unified lane
-        </p>
-        <h2 className="mt-2 text-xl font-semibold">Work items</h2>
-        <div className="mt-3 space-y-4">
+      <section className="overflow-hidden rounded-[16px] border border-[#dfe1e6] bg-[#f7f8f9]">
+        <div className="flex items-center justify-between gap-3 border-b border-[#ebecf0] px-4 py-3">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6b778c]">
+              Unified lane
+            </p>
+            <h2 className="mt-1 text-xl font-semibold text-[#172b4d]">Work items</h2>
+          </div>
+          <span className="inline-flex items-center rounded-full border border-[#dfe1e6] bg-white px-2.5 py-1 text-xs font-medium text-[#42526e]">
+            {workItemCount} work item{workItemCount === 1 ? "" : "s"}
+          </span>
+        </div>
+        <div className="space-y-4 p-4">
           {workItemRoots.map((root) => (
             <TicketCard key={root.key} node={root} />
           ))}

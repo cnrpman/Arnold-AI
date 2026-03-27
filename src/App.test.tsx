@@ -59,7 +59,7 @@ describe("App", () => {
 
     render(<App />)
 
-    expect(screen.getByText("Sahara Weekly Review")).toBeInTheDocument()
+    expect(screen.getByText("Arnold AI")).toBeInTheDocument()
     expect(screen.getByRole("tab", { name: "Follow-up" })).toBeInTheDocument()
     expect(
       screen.getByRole("tab", { name: "Meeting Script" }),

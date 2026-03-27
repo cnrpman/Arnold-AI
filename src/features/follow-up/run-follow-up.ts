@@ -20,18 +20,19 @@ type DecoratedIssue = FollowUpIssue
 type SearchIssue = {
   key: string
   issueType?: string
-  hierarchyPath?: FollowUpHierarchyNode[]
-  latestStatusChange?: {
-    fromStatus: string
-    toStatus: string
-    changedAt: string
-  }
-  fields: {
-    summary: string
-    assignee?: { displayName?: string } | null
-    status: {
-      id: string
-      name?: string
+      hierarchyPath?: FollowUpHierarchyNode[]
+      latestStatusChange?: {
+        fromStatus: string
+        toStatus: string
+        changedAt: string
+      }
+      fields: {
+        summary: string
+        updated?: string
+        assignee?: { displayName?: string } | null
+        status: {
+          id: string
+          name?: string
       statusCategory: { key: string }
     }
   }
@@ -368,6 +369,7 @@ export async function runFollowUp(input: {
       issueType: issue.issueType ?? "Ticket",
       assignee: issue.fields.assignee?.displayName ?? "Unassigned",
       status: issue.fields.status?.name ?? "Unknown",
+      updatedAt: issue.fields.updated,
       statusChange: issue.latestStatusChange,
       jiraUrl: `${input.siteUrl}/browse/${issue.key}`,
       comments: resolvedCommentsByIssue[issue.key] ?? [],
